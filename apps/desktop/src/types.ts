@@ -22,12 +22,14 @@ export interface Pixel {
 
 export type PixelMap = Pixel[][];
 
-export interface RawImageData {
+export interface RasterData<T = Uint8Array | Uint8ClampedArray> {
   width: number;
   height: number;
   channels: number;
-  data: Buffer;
+  data: T;
 }
+
+export type RawImageData = RasterData<Buffer>;
 
 export interface DrawingMask {
   id?: string;

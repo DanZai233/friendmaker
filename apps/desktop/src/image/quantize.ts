@@ -1,6 +1,6 @@
 import * as iq from "image-q";
 
-import type { ColorMode, Pixel, PixelMap, RgbColor } from "../types.js";
+import type { ColorMode, Pixel, PixelMap, RasterData, RgbColor } from "../types.js";
 import {
   colorDistanceSquared,
   compositeOnWhite,
@@ -22,12 +22,7 @@ function isTransparentAlpha(alpha: number): boolean {
 }
 
 function buildMonoPixelMap(
-  image: {
-    width: number;
-    height: number;
-    channels: number;
-    data: Buffer;
-  },
+  image: RasterData,
   options: {
     monoThreshold: number;
     palette: string[];
@@ -76,17 +71,16 @@ function buildMonoPixelMap(
 }
 
 function buildPalettePixelMap(
-  image: {
-    width: number;
-    height: number;
-    channels: number;
-    data: Buffer;
-  },
+  image: RasterData,
   options: {
     palette: string[];
   },
 ): PixelMap {
-  const source = iq.utils.PointContainer.fromBuffer(image.data, image.width, image.height);
+  const bytes = image.data.byteOffset % Uint32Array.BYTES_PER_ELEMENT === 0
+    ? image.data
+    : new Uint8Array(image.data);
+  const pixels = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
+  const source = iq.utils.PointContainer.fromUint32Array(pixels, image.width, image.height);
   const palette = iq.buildPaletteSync([source], {
     colors: Math.max(2, options.palette.length),
     paletteQuantization: "wuquant",
@@ -153,12 +147,7 @@ function buildPalettePixelMap(
 }
 
 function buildFixedPalettePixelMap(
-  image: {
-    width: number;
-    height: number;
-    channels: number;
-    data: Buffer;
-  },
+  image: RasterData,
   paletteEntries: PaletteEntry[],
 ): PixelMap {
   const pixelMap: PixelMap = [];
@@ -214,12 +203,7 @@ function buildFixedPalettePixelMap(
 }
 
 function buildOfficialPalettePixelMap(
-  image: {
-    width: number;
-    height: number;
-    channels: number;
-    data: Buffer;
-  },
+  image: RasterData,
   options: {
     palette: string[];
     colorCount: number;
@@ -235,12 +219,7 @@ function buildOfficialPalettePixelMap(
 }
 
 export function quantizePixels(
-  image: {
-    width: number;
-    height: number;
-    channels: number;
-    data: Buffer;
-  },
+  image: RasterData,
   options: {
     colorMode: ColorMode;
     colorCount: number;

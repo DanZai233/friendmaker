@@ -1,4 +1,4 @@
-import type { RawImageData, RgbColor } from "../types.js";
+import type { RasterData, RawImageData, RgbColor } from "../types.js";
 import { colorDistanceSquared, luminance } from "../utils/colors.js";
 
 const TRANSPARENCY_ALPHA_THRESHOLD = 16;
@@ -8,11 +8,11 @@ const MIN_EDGE_SAMPLE_COUNT = 8;
 const MIN_EDGE_SAMPLE_RATIO = 0.08;
 const COLOR_MATCH_THRESHOLD = 3_600;
 
-function getOffset(image: RawImageData, x: number, y: number): number {
+function getOffset(image: RasterData, x: number, y: number): number {
   return (y * image.width + x) * image.channels;
 }
 
-function readPixel(image: RawImageData, x: number, y: number): { rgb: RgbColor; alpha: number } {
+function readPixel(image: RasterData, x: number, y: number): { rgb: RgbColor; alpha: number } {
   const offset = getOffset(image, x, y);
   return {
     rgb: {
@@ -42,7 +42,7 @@ function shouldKeepAsBackgroundCandidate(color: RgbColor, ratio: number): boolea
   return ratio >= 0.3;
 }
 
-function collectEdgePixels(image: RawImageData): Array<{ x: number; y: number; rgb: RgbColor; alpha: number }> {
+function collectEdgePixels(image: RasterData): Array<{ x: number; y: number; rgb: RgbColor; alpha: number }> {
   const samples: Array<{ x: number; y: number; rgb: RgbColor; alpha: number }> = [];
   const visited = new Set<string>();
   const pushSample = (x: number, y: number) => {
@@ -69,7 +69,7 @@ function collectEdgePixels(image: RawImageData): Array<{ x: number; y: number; r
   return samples;
 }
 
-function detectBackgroundSwatches(image: RawImageData): RgbColor[] {
+function detectBackgroundSwatches(image: RasterData): RgbColor[] {
   const edgePixels = collectEdgePixels(image).filter(
     (pixel) => pixel.alpha > TRANSPARENCY_ALPHA_THRESHOLD,
   );
@@ -132,14 +132,14 @@ function isBackgroundLike(color: RgbColor, swatches: RgbColor[]): boolean {
   return swatches.some((swatch) => colorDistanceSquared(color, swatch) <= COLOR_MATCH_THRESHOLD);
 }
 
-export function autoRemoveBackground(image: RawImageData): RawImageData {
+export function removeBorderBackground(image: RasterData): RasterData {
   const swatches = detectBackgroundSwatches(image);
 
   if (swatches.length === 0 || image.width === 0 || image.height === 0) {
     return image;
   }
 
-  const data = Buffer.from(image.data);
+  const data = new Uint8Array(image.data);
   const visited = new Uint8Array(image.width * image.height);
   const queue: Array<{ x: number; y: number }> = [];
   let head = 0;
@@ -199,4 +199,9 @@ export function autoRemoveBackground(image: RawImageData): RawImageData {
     ...image,
     data,
   };
+}
+
+export function autoRemoveBackground(image: RawImageData): RawImageData {
+  const result = removeBorderBackground(image);
+  return result === image ? image : { ...result, data: Buffer.from(result.data) };
 }

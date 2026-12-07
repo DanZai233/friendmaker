@@ -12,6 +12,7 @@
     "ci:local:quick": "bash scripts/ci-local.sh --skip-firmware",
     "start:mac": "bash scripts/macos-launch.sh",
     "build": "tsc -p tsconfig.json && node scripts/copy-web-static.mjs",
+    "build:s3-web": "node scripts/build-s3-web.mjs",
     "check": "tsc -p tsconfig.json --noEmit",
     "electron:dev": "npm run build && electron .",
     "pack": "npm run build && electron-builder --dir",
@@ -104,6 +105,7 @@
     "@types/node": "^24.0.15",
     "electron": "^41.4.0",
     "electron-builder": "^26.8.1",
+    "esbuild": "0.27.7",
     "patch-package": "^8.0.1",
     "tsx": "^4.20.3",
     "typescript": "^5.8.3"

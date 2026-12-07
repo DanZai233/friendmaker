@@ -6,6 +6,7 @@
 #include <esp_system.h>
 #include <mutex>
 
+#include "drawing_bundle.h"
 #include "runner.h"
 #include "script.h"
 #include "web_page.h"
@@ -398,7 +399,14 @@ void setup() {
 
   const char *headers[] = {kKeyHeader};
   server.collectHeaders(headers, 1);
-  server.on("/", HTTP_GET, []() { server.send_P(200, "text/html; charset=utf-8", kWebPage); });
+  server.on("/", HTTP_GET, []() {
+    server.sendHeader("Cache-Control", "no-store");
+    server.send_P(200, "text/html; charset=utf-8", kWebPage);
+  });
+  server.on("/drawing.js", HTTP_GET, []() {
+    server.sendHeader("Cache-Control", "no-store");
+    server.send_P(200, "text/javascript; charset=utf-8", kS3DrawingScript, sizeof(kS3DrawingScript) - 1);
+  });
   server.on("/api/status", HTTP_GET, status);
   server.on("/api/jobs", HTTP_GET, listJobs);
   server.on("/api/upload", HTTP_POST, finishUpload, receiveUpload);
