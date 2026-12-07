@@ -1901,7 +1901,7 @@ document.getElementById("offline-upload-form").addEventListener("submit", async 
   if (uploadingOffline || state.studio.busy || !state.commands.length) return;
 
   const address = document.getElementById("offline-address").value.trim();
-  const key = document.getElementById("offline-key").value.trim().toLowerCase();
+  const key = document.getElementById("offline-key").value.trim();
   const feedback = document.getElementById("offline-feedback");
   const link = document.getElementById("offline-device-link");
   let label = (state.imageSourceLabel || "drawing").replace(/\.[a-z0-9]+$/i, "")

@@ -14,7 +14,7 @@ test("offline upload forwards the full drawing and surfaces device rejection", a
   });
 
   const address = "192.168.4.1";
-  const key = "001122334455";
+  let key = "001122334455";
   const name = "小图.txt";
   const script = "CFG INPUT 65 45 1800\nW 120\nM -1 1\nL 0 3\nE\n";
   const localFetch = globalThis.fetch;
@@ -41,6 +41,8 @@ test("offline upload forwards the full drawing and surfaces device rejection", a
 
   assert.equal((await send("127.0.0.1")).status, 400);
   assert.equal(upload.mock.callCount(), 0);
+  assert.equal((await send(address)).status, 200);
+  key = "8DigitK_";
   const result = await send(address);
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), { name, url: `http://${address}/` });
@@ -48,5 +50,5 @@ test("offline upload forwards the full drawing and surfaces device rejection", a
   const busy = await send(address);
   assert.equal(busy.status, 502);
   assert.deepEqual(await busy.json(), { error: "Stop the current drawing first." });
-  assert.equal(upload.mock.callCount(), 2);
+  assert.equal(upload.mock.callCount(), 3);
 });

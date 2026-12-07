@@ -2277,8 +2277,8 @@ async function handleOfflineUpload(request: IncomingMessage, response: ServerRes
   if (!isPrivateDeviceAddress(body?.address)) {
     throw new HttpError(400, "Enter the ESP32-S3's private IPv4 address.");
   }
-  if (typeof body.key !== "string" || !/^[0-9a-f]{12}$/.test(body.key)) {
-    throw new HttpError(400, "Enter the 12-character ESP32-S3 device key.");
+  if (typeof body.key !== "string" || !/^[A-Za-z0-9_-]{8,32}$/.test(body.key)) {
+    throw new HttpError(400, "Use an ESP32-S3 device key with 8 to 32 letters, numbers, underscores, or hyphens.");
   }
   if (typeof body.name !== "string" || body.name.length <= 4 || !body.name.endsWith(".txt") ||
       body.name.startsWith(".") || Buffer.byteLength(body.name) > 48 ||

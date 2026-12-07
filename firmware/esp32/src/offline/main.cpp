@@ -27,6 +27,8 @@ bool bootTaskReady = false;
 bool storageReady = false;
 bool preferencesReady = false;
 bool hotspot = false;
+bool hotspotKeyChanged = false;
+uint32_t hotspotKeyChangedAt = 0;
 bool connected = false;
 bool connecting = false;
 uint32_t wifiChangedAt;
@@ -54,6 +56,16 @@ void json(int code, const String &body) {
 
 void error(int code, const String &message) {
   json(code, String("{\"error\":") + jsonString(message) + "}");
+}
+
+bool validAccessKey(const String &key) {
+  if (key.length() < 8 || key.length() > 32) return false;
+  for (unsigned i = 0; i < key.length(); ++i) {
+    const char c = key[i];
+    if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') ||
+          (c >= 'a' && c <= 'z') || c == '_' || c == '-')) return false;
+  }
+  return true;
 }
 
 bool authorized() {
@@ -269,6 +281,26 @@ void handleWifi() {
   connectWifi(ssid, password);
 }
 
+void handleDeviceKey() {
+  if (!checkAccess()) return;
+  const String key = server.arg("key");
+  if (!validAccessKey(key)) {
+    return error(400, "Use 8 to 32 letters, numbers, underscores, or hyphens.");
+  }
+  if (key == accessKey) return json(200, "{\"ok\":true,\"reconnect\":false}");
+  if (!preferencesReady || preferences.putString("key", key) != key.length()) {
+    return error(500, "Could not save the device key.");
+  }
+
+  const bool reconnect = hotspot && server.client().localIP() == WiFi.softAPIP();
+  accessKey = key;
+  json(200, reconnect ? "{\"ok\":true,\"reconnect\":true}" : "{\"ok\":true,\"reconnect\":false}");
+  if (hotspot) {
+    hotspotKeyChangedAt = millis();
+    hotspotKeyChanged = true;
+  }
+}
+
 void serviceWifi() {
   const bool hasAddress = WiFi.status() == WL_CONNECTED;
   if (hasAddress != connected) {
@@ -278,6 +310,12 @@ void serviceWifi() {
     if (connected) {
       Serial.printf("Friend Maker: http://%s\n", WiFi.localIP().toString().c_str());
     }
+  }
+  if (hotspotKeyChanged && millis() - hotspotKeyChangedAt > 500) {
+    hotspotKeyChanged = false;
+    WiFi.softAPdisconnect(true);
+    hotspot = false;
+    if (!connected) startHotspot();
   }
   if (!connected && (!connecting || millis() - wifiChangedAt > kWifiTimeoutMs)) startHotspot();
   if (connected && hotspot && millis() - wifiChangedAt > 15000) {
@@ -336,14 +374,19 @@ void setup() {
     if (validName(saved) && LittleFS.exists(jobPath(saved))) selected = saved;
   }
   accessKey = preferences.getString("key");
-  if (accessKey.length() != 12) {
+  if (!validAccessKey(accessKey)) {
     char key[13];
     snprintf(key, sizeof(key), "%08lx%04x", static_cast<unsigned long>(esp_random()),
              static_cast<unsigned>(esp_random() & 0xffff));
     accessKey = key;
     if (preferencesReady) preferences.putString("key", accessKey);
   }
-  hotspotName = String("FriendMaker-") + accessKey.substring(8);
+  String hotspotId = preferences.getString("ap-id");
+  if (hotspotId.length() != 4) {
+    hotspotId = accessKey.substring(accessKey.length() - 4);
+    if (preferencesReady) preferences.putString("ap-id", hotspotId);
+  }
+  hotspotName = String("FriendMaker-") + hotspotId;
   Serial.printf("Friend Maker S3 offline. Device key and hotspot password: %s\n", accessKey.c_str());
 
   WiFi.persistent(false);
@@ -367,6 +410,7 @@ void setup() {
   server.on("/api/stop", HTTP_POST, handleControl);
   server.on("/api/test", HTTP_POST, handleControl);
   server.on("/api/wifi", HTTP_POST, handleWifi);
+  server.on("/api/key", HTTP_POST, handleDeviceKey);
   server.begin();
   bootTaskReady = xTaskCreate(bootTask, "boot_button", 3072, nullptr, 2, nullptr) == pdPASS;
 }

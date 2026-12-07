@@ -30,7 +30,7 @@ summary{cursor:pointer;font-weight:600}#feedback{margin:.6rem 0;overflow-wrap:an
 <section id="login">
   <form id="key-form">
     <label for="key">设备密钥</label>
-    <div class="row"><input id="key" type="password" required autocomplete="off" minlength="12" maxlength="12"><button class="primary">连接</button></div>
+    <div class="row"><input id="key" type="password" required autocomplete="off" minlength="8" maxlength="32" pattern="[A-Za-z0-9_\-]{8,32}"><button class="primary">连接</button></div>
     <p class="small">密钥显示在 UART 串口日志中，也是配网热点密码。</p>
   </form>
 </section>
@@ -68,6 +68,11 @@ summary{cursor:pointer;font-weight:600}#feedback{margin:.6rem 0;overflow-wrap:an
       <input name="password" type="password" maxlength="63" placeholder="Wi-Fi 密码" aria-label="Wi-Fi 密码" autocomplete="new-password">
       <button>保存并连接</button>
     </form>
+    <form id="device-key" class="row">
+      <input name="key" type="password" minlength="8" maxlength="32" pattern="[A-Za-z0-9_\-]{8,32}" required
+             placeholder="新设备密钥" aria-label="新设备密钥" autocomplete="new-password">
+      <button>更新设备密钥和热点密码</button>
+    </form>
   </details>
 </div>
 </main>
@@ -94,7 +99,7 @@ async function call(path, body) {
     signal: AbortSignal.timeout(body instanceof FormData ? 45000 : 5000)
   });
   const result = await res.json();
-  if (!res.ok) throw new Error(result.error || "设备请求失败");
+  if (!res.ok) throw Object.assign(new Error(result.error || "设备请求失败"), {status:res.status});
   return result;
 }
 function render(status) {
@@ -118,7 +123,9 @@ function render(status) {
   el("file").disabled = el("jobs").disabled;
   el("send").disabled = el("jobs").disabled;
   for (const button of el("tests").querySelectorAll("button")) button.disabled = working || busy || !status.usb;
-  for (const field of el("wifi").elements) field.disabled = working || busy;
+  for (const id of ["wifi", "device-key"]) {
+    for (const field of el(id).elements) field.disabled = working || busy;
+  }
 }
 async function refresh() {
   const status = await call("status");
@@ -184,12 +191,42 @@ el("wifi").onsubmit = (event) => {
   event.preventDefault();
   act("wifi", new URLSearchParams(new FormData(el("wifi"))), false, "已保存。新地址会显示在此处和 UART 串口日志中。");
 };
+el("device-key").onsubmit = async (event) => {
+  event.preventDefault();
+  if (working) return;
+  const form = el("device-key");
+  const data = new URLSearchParams(new FormData(form));
+  working = true;
+  render(current);
+  feedback("");
+  try {
+    const result = await call("key", data);
+    key = data.get("key");
+    sessionStorage.setItem("deviceKey", key);
+    form.reset();
+    feedback(result.reconnect ? "已保存。请用新密码重新连接设备热点。" : "设备密钥和热点密码已更新。");
+  } catch (e) { feedback(e.message); }
+  finally {
+    working = false;
+    render(current);
+  }
+};
 if (key) login().catch((e) => feedback(e.message));
 setInterval(async () => {
   if (working || polling || el("panel").hidden) return;
   polling = true;
   try { await refresh(); }
-  catch { el("usb").textContent = "设备离线"; }
+  catch (e) {
+    if (e.status === 401) {
+      key = "";
+      sessionStorage.removeItem("deviceKey");
+      el("panel").hidden = true;
+      el("login").hidden = false;
+      feedback(e.message);
+    } else {
+      el("usb").textContent = "设备离线";
+    }
+  }
   finally { polling = false; }
 }, 1500);
 </script>

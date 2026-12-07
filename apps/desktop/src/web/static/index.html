@@ -579,7 +579,7 @@
               <summary>ESP32-S3 无线离线绘画</summary>
               <form id="offline-upload-form" class="action-row slim">
                 <input id="offline-address" placeholder="ESP32-S3 IP 地址" aria-label="ESP32-S3 IP 地址" inputmode="decimal" required />
-                <input id="offline-key" type="password" placeholder="设备密钥" aria-label="设备密钥" autocomplete="off" minlength="12" maxlength="12" required />
+                <input id="offline-key" type="password" placeholder="设备密钥" aria-label="设备密钥" autocomplete="off" minlength="8" maxlength="32" pattern="[A-Za-z0-9_\-]{8,32}" required />
                 <button id="offline-upload" class="ghost" disabled>上传到 S3</button>
                 <a id="offline-device-link" target="_blank" rel="noopener noreferrer" hidden>打开 S3 控制台</a>
               </form>

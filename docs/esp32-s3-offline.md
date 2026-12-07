@@ -31,6 +31,8 @@ python -m esptool --chip esp32s3 --port '<串口>' write_flash 0x0 friendmaker-s
 2. 若想在家里的局域网上使用，在「Wi-Fi 设置」保存 **2.4 GHz** Wi-Fi。记下串口输出的新 IP。电脑和手机切回同一局域网后，用该 IP 打开控制台。想继续连开发板热点也可以跳过这一步。
 3. 将开发板的 **USB / OTG** 原生 USB 口用数据线接到 Switch 2 底座。打开 Switch 2 的手柄测试或更改握法页面，在 S3 网页展开「有线手柄测试」，测试 L+R、A 和方向键。确认 A 和方向各自正确，再进入游戏。
 
+设备网页的「Wi-Fi 设置」也可以更新设备密钥。新密钥同时用于网页、Friend Maker 上传和配网热点，支持 8 至 32 位英文字母、数字、下划线和连字符。
+
 ## macOS 客户端
 
 Apple 芯片 Mac 可以安装 `Friend Maker S3.app`。打开 DMG 后，将应用拖入「应用程序」。这个本地构建使用临时签名，未经过 Apple 公证。
