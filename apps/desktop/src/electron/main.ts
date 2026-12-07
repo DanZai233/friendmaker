@@ -10,6 +10,8 @@ import { startWebServer, type WebServerHandle } from "../web/server.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, "..", "..", "..", "..", "..");
+const isS3Edition = app.getName() === "Friend Maker S3";
+const s3DataRoot = isS3Edition ? process.env.FRIENDMAKER_S3_DATA_ROOT?.trim() : undefined;
 
 let mainWindow: BrowserWindow | null = null;
 let webServer: WebServerHandle | null = null;
@@ -51,7 +53,8 @@ function getWindowsDriverRoot(): string {
 }
 
 function getRecoverySessionsRoot(): string {
-  return path.join(app.getPath("documents"), "FriendMaker", "recovery-sessions");
+  if (s3DataRoot) return path.resolve(s3DataRoot, "recovery-sessions");
+  return path.join(app.getPath("documents"), isS3Edition ? "FriendMaker-S3" : "FriendMaker", "recovery-sessions");
 }
 
 function hasWhitespace(value: string): boolean {
@@ -59,7 +62,8 @@ function hasWhitespace(value: string): boolean {
 }
 
 function getPlatformIoSafeDataRoot(): string {
-  const homeRoot = path.join(app.getPath("home"), ".friend-maker");
+  if (s3DataRoot) return path.resolve(s3DataRoot, "firmware-tools");
+  const homeRoot = path.join(app.getPath("home"), isS3Edition ? ".friend-maker-s3" : ".friend-maker");
   if (!hasWhitespace(homeRoot)) {
     return homeRoot;
   }
@@ -170,7 +174,7 @@ async function createMainWindow(): Promise<void> {
     height: 860,
     minWidth: 980,
     minHeight: 720,
-    title: "Friend Maker",
+    title: isS3Edition ? "Friend Maker S3" : "Friend Maker",
     frame: isMac ? true : false,
     ...(isMac ? { titleBarStyle: "hiddenInset", trafficLightPosition: { x: 13, y: 12 } } : {}),
     backgroundColor: "#F7F1DF",
