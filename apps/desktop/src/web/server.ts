@@ -1,3 +1,4 @@
+import { isIPv4 } from "node:net";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -503,11 +504,20 @@ function isSafeStaticAssetPath(relativePath: string): boolean {
   return existsSync(filePath);
 }
 
-async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+async function readJsonBody(
+  request: IncomingMessage,
+  maxBytes = Number.POSITIVE_INFINITY,
+): Promise<unknown> {
   const chunks: Buffer[] = [];
+  let bytes = 0;
 
   for await (const chunk of request) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    bytes += buffer.length;
+    if (bytes > maxBytes) {
+      throw new HttpError(413, "Request body is too large.");
+    }
+    chunks.push(buffer);
   }
 
   const raw = Buffer.concat(chunks).toString("utf8");
@@ -2249,6 +2259,57 @@ async function handleSimulate(request: IncomingMessage, response: ServerResponse
   }
 }
 
+function isPrivateDeviceAddress(value: unknown): value is string {
+  if (typeof value !== "string" || !isIPv4(value)) return false;
+  const [first, second = 0] = value.split(".").map(Number);
+  return first === 10 || (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168);
+}
+
+async function handleOfflineUpload(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const maxScriptBytes = 2 * 1024 * 1024;
+  const body = (await readJsonBody(request, maxScriptBytes * 2 + 4096)) as {
+    address?: unknown;
+    key?: unknown;
+    name?: unknown;
+    script?: unknown;
+  } | null;
+  if (!isPrivateDeviceAddress(body?.address)) {
+    throw new HttpError(400, "Enter the ESP32-S3's private IPv4 address.");
+  }
+  if (typeof body.key !== "string" || !/^[0-9a-f]{12}$/.test(body.key)) {
+    throw new HttpError(400, "Enter the 12-character ESP32-S3 device key.");
+  }
+  if (typeof body.name !== "string" || body.name.length <= 4 || !body.name.endsWith(".txt") ||
+      body.name.startsWith(".") || Buffer.byteLength(body.name) > 48 ||
+      /[\\/"\x00-\x1f]/u.test(body.name)) {
+    throw new HttpError(400, "Use a .txt filename of up to 48 UTF-8 bytes.");
+  }
+  if (typeof body.script !== "string" || !body.script.trim() ||
+      Buffer.byteLength(body.script) > maxScriptBytes) {
+    throw new HttpError(400, "The drawing script must contain between 1 byte and 2 MiB.");
+  }
+  const form = new FormData();
+  form.set("script", new Blob([body.script], { type: "text/plain" }), body.name);
+  let result: Response;
+  try {
+    result = await fetch(`http://${body.address}/api/upload`, {
+      method: "POST",
+      headers: { "X-FriendMaker-Key": body.key },
+      body: form,
+      signal: AbortSignal.timeout(45000),
+      redirect: "error",
+    });
+  } catch {
+    throw new HttpError(502, "Could not reach the ESP32-S3. Check its IP address and Wi-Fi.");
+  }
+  const payload = await result.json().catch(() => null) as { name?: unknown; error?: unknown } | null;
+  if (!result.ok || payload?.name !== body.name) {
+    throw new HttpError(502, typeof payload?.error === "string" ? payload.error : "The ESP32-S3 did not save the drawing.");
+  }
+  json(response, 200, { name: payload.name, url: `http://${body.address}/` });
+}
+
 async function handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
   try {
     if (!request.url || !request.method) {
@@ -2328,6 +2389,11 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
 
     if (request.method === "GET" && url.pathname === "/api/windows-serial-drivers/install/status") {
       handleWindowsSerialDriverInstallStatus(response);
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/offline/upload") {
+      await handleOfflineUpload(request, response);
       return;
     }
 

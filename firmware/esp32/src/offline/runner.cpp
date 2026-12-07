@@ -1,0 +1,187 @@
+#include "runner.h"
+
+#include <atomic>
+#include <mutex>
+#include <LittleFS.h>
+#include "../protocol.h"
+#include "script.h"
+#include "usb_controller.h"
+
+namespace {
+using Runner::State;
+std::atomic<State> state{State::Ready};
+std::atomic<unsigned> completed{0};
+std::atomic<unsigned> total{0};
+std::atomic<const char *> message{""};
+
+struct Request {
+  char value[64];
+  bool test;
+};
+
+QueueHandle_t queue = nullptr;
+std::mutex submissionMutex;
+
+bool canContinueInput();
+bool canStartInput();
+UsbController transport(canStartInput, canContinueInput);
+SwitchController controller(transport);
+
+bool canContinueInput() {
+  return state.load() != State::Stopping && transport.mounted();
+}
+
+bool canStartInput() {
+  while (state.load() == State::Paused && transport.mounted()) delay(10);
+  return canContinueInput();
+}
+
+bool waitForCanvas(uint32_t duration) {
+  while (duration > 0) {
+    if (!canStartInput()) return false;
+    const uint32_t step = min(duration, 10u);
+    delay(step);
+    duration -= step;
+  }
+  return canContinueInput();
+}
+
+bool runScript(const char *path) {
+  File file = LittleFS.open(path);
+  unsigned count = 0;
+  if (!inspectScript(file, count).isEmpty() || !file.seek(0)) {
+    message.store("Could not read a valid script.");
+    return false;
+  }
+  total.store(count);
+  controller.configureInputTiming(BUTTON_PRESS_DURATION_MS, INPUT_DELAY_MS, HOME_DURATION_MS);
+  controller.resetBasicPaletteTracking();
+  ScriptReader reader(file);
+  String line;
+  String error;
+
+  for (;;) {
+    if (!canStartInput()) return false;
+    const auto result = reader.next(line);
+    if (result == ScriptReader::Result::End) return true;
+    if (result == ScriptReader::Result::Invalid) return false;
+    if (line.isEmpty()) continue;
+    const bool ok = line.startsWith("W ") ? waitForCanvas(line.substring(2).toInt())
+                                          : executeCommand(line, controller, error);
+    if (!ok) {
+      if (transport.mounted() && state.load() != State::Stopping) {
+        Serial.printf("Draw command at line %u failed: %s\n", reader.lineNumber(), error.c_str());
+        message.store("A drawing command failed. Check the UART log.");
+      }
+      return false;
+    }
+    completed.fetch_add(1);
+  }
+}
+
+void worker(void *) {
+  Request request{};
+  while (true) {
+    if (xQueueReceive(queue, &request, pdMS_TO_TICKS(100)) != pdTRUE) {
+      if (transport.mounted()) transport.neutral();
+      continue;
+    }
+    bool success = false;
+    if (request.test) {
+      String error;
+      controller.configureInputTiming(BUTTON_PRESS_DURATION_MS, INPUT_DELAY_MS, HOME_DURATION_MS);
+      success = executeCommand(String("BTN ") + request.value, controller, error);
+      if (success) completed.store(1);
+    } else {
+      success = runScript(request.value);
+    }
+    transport.neutral();
+    if (!success && !*message.load()) {
+      message.store(transport.mounted() ? "Drawing did not finish." : "USB controller disconnected.");
+    }
+    State previous = state.load();
+    State next;
+    do {
+      next = previous == State::Stopping ? State::Stopped : success ? State::Done : State::Failed;
+    } while (!state.compare_exchange_weak(previous, next));
+  }
+}
+
+bool submit(const String &value, bool test) {
+  const std::lock_guard<std::mutex> lock(submissionMutex);
+  if (!queue || Runner::busy() || !transport.mounted()) return false;
+  Request request{};
+  if (value.length() >= sizeof(request.value)) return false;
+  value.toCharArray(request.value, sizeof(request.value));
+  request.test = test;
+  completed.store(0);
+  total.store(test ? 1 : 0);
+  message.store("");
+  state.store(test ? State::Testing : State::Running);
+  if (xQueueSend(queue, &request, 0) == pdTRUE) return true;
+  message.store("Internal task queue unavailable.");
+  state.store(State::Failed);
+  return false;
+}
+}
+
+void Runner::begin() {
+  controller.begin();
+  queue = xQueueCreate(1, sizeof(Request));
+  if (!queue || xTaskCreate(worker, "offline_drawing", 8192, nullptr, 2, nullptr) != pdPASS) {
+    if (queue) vQueueDelete(queue);
+    queue = nullptr;
+    message.store("Could not start the drawing task.");
+    state.store(State::Failed);
+  }
+}
+
+bool Runner::online() { return transport.mounted(); }
+
+bool Runner::busy() {
+  const auto current = state.load();
+  return current == State::Running || current == State::Paused ||
+      current == State::Stopping || current == State::Testing;
+}
+
+Runner::Status Runner::status() { return {state.load(), completed.load(), total.load(), message.load()}; }
+
+const char *Runner::stateName(State current) {
+  switch (current) {
+    case State::Ready: return "ready";
+    case State::Running: return "running";
+    case State::Paused: return "paused";
+    case State::Stopping: return "stopping";
+    case State::Done: return "done";
+    case State::Stopped: return "stopped";
+    case State::Failed: return "failed";
+    case State::Testing: return "testing";
+  }
+  return "failed";
+}
+
+bool Runner::start(const String &path) { return submit(path, false); }
+
+bool Runner::test(const String &button) {
+  if (button != "LR" && button != "A" && button != "DLEFT" && button != "DRIGHT" &&
+      button != "DUP" && button != "DDOWN") return false;
+  return submit(button, true);
+}
+
+bool Runner::pause() {
+  auto expected = State::Running;
+  return state.compare_exchange_strong(expected, State::Paused);
+}
+
+bool Runner::resume() {
+  auto expected = State::Paused;
+  return state.compare_exchange_strong(expected, State::Running);
+}
+
+bool Runner::stop() {
+  auto previous = state.load();
+  while (previous == State::Running || previous == State::Paused || previous == State::Testing) {
+    if (state.compare_exchange_weak(previous, State::Stopping)) return true;
+  }
+  return false;
+}

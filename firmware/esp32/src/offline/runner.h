@@ -1,0 +1,23 @@
+#pragma once
+
+#include <Arduino.h>
+
+namespace Runner {
+enum class State { Ready, Running, Paused, Stopping, Done, Stopped, Failed, Testing };
+struct Status {
+  State state;
+  unsigned completed;
+  unsigned total;
+  const char *message;
+};
+void begin();
+bool online();
+bool busy();
+Status status();
+const char *stateName(State state);
+bool start(const String &path);
+bool test(const String &button);
+bool pause();
+bool resume();
+bool stop();
+}

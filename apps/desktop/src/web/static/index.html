@@ -574,6 +574,17 @@
               <button id="copy-button" class="ghost" disabled>复制脚本</button>
               <button id="download-button" class="ghost" disabled>下载脚本</button>
             </div>
+
+            <details class="studio-offline">
+              <summary>ESP32-S3 无线离线绘画</summary>
+              <form id="offline-upload-form" class="action-row slim">
+                <input id="offline-address" placeholder="ESP32-S3 IP 地址" aria-label="ESP32-S3 IP 地址" inputmode="decimal" required />
+                <input id="offline-key" type="password" placeholder="设备密钥" aria-label="设备密钥" autocomplete="off" minlength="12" maxlength="12" required />
+                <button id="offline-upload" class="ghost" disabled>上传到 S3</button>
+                <a id="offline-device-link" target="_blank" rel="noopener noreferrer" hidden>打开 S3 控制台</a>
+              </form>
+              <p id="offline-feedback" role="status" aria-live="polite"></p>
+            </details>
           </section>
 
           <section class="panel panel-log">

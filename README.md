@@ -162,6 +162,10 @@ pio run -e esp32dev_wireless_switch_lite -t upload
 - `macOS`：`~/.platformio/penv/bin/pio`
 - `Windows`：`%USERPROFILE%\.platformio\penv\Scripts\pio.exe`
 
+### Switch 2 有线离线绘画（本 fork 的实验功能）
+
+使用 ESP32-S3 N16R8 的原生 USB 口连接 Switch 2。脚本生成页可通过 Wi-Fi 上传完整图纸，并在板端网页或用 BOOT 键开始绘制。安装和验收见 [ESP32-S3 离线绘画](docs/esp32-s3-offline.md)。
+
 ### 中文文档导航
 
 - [快速上手](docs/user-trial-guide.md)：第一次试用、安装启动、刷固件、连接手柄、调 timing、开始绘制

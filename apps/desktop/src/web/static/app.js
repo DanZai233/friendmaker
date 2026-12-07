@@ -307,6 +307,7 @@ const state = {
   },
 };
 
+let uploadingOffline = false;
 const els = {
   windowMinimizeButton: document.getElementById("window-minimize-button"),
   windowMaximizeButton: document.getElementById("window-maximize-button"),
@@ -382,6 +383,7 @@ const els = {
   commandsOutput: document.getElementById("commands-output"),
   copyButton: document.getElementById("copy-button"),
   downloadButton: document.getElementById("download-button"),
+  offlineUpload: document.getElementById("offline-upload"),
   studioLogOutput: document.getElementById("log-output"),
   studioCopyLogButton: document.getElementById("studio-copy-log-button"),
   studioClearLogButton: document.getElementById("studio-clear-log-button"),
@@ -1894,6 +1896,47 @@ els.downloadButton.addEventListener("click", () => {
   appendLog(els.studioLogOutput, "脚本文件已下载。");
 });
 
+document.getElementById("offline-upload-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (uploadingOffline || state.studio.busy || !state.commands.length) return;
+
+  const address = document.getElementById("offline-address").value.trim();
+  const key = document.getElementById("offline-key").value.trim().toLowerCase();
+  const feedback = document.getElementById("offline-feedback");
+  const link = document.getElementById("offline-device-link");
+  let label = (state.imageSourceLabel || "drawing").replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[\\/"%\x00-\x1f]/gu, "-").replace(/^\.+/, "").trim();
+  const encoder = new TextEncoder();
+  while (encoder.encode(label).length > 30) label = Array.from(label).slice(0, -1).join("");
+  const name = `${label || "drawing"}-${Date.now()}.txt`;
+  uploadingOffline = true;
+  els.offlineUpload.disabled = true;
+  link.hidden = true;
+  feedback.textContent = "正在上传绘画脚本…";
+
+  try {
+    const response = await fetch("/api/offline/upload", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address, key, name, script: state.commands.join("\n") + "\n" }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "上传失败");
+    feedback.textContent = `已保存：${payload.name}。可按 BOOT 启动。`;
+    link.href = payload.url;
+    link.hidden = false;
+    try { localStorage.setItem("friendmaker-s3-address", address); } catch {}
+  } catch (error) {
+    feedback.textContent = getErrorMessage(error);
+  } finally {
+    uploadingOffline = false;
+    els.offlineUpload.disabled = state.studio.busy || !state.commands.length;
+  }
+});
+try {
+  document.getElementById("offline-address").value = localStorage.getItem("friendmaker-s3-address") || "";
+} catch {}
+
 els.studioCopyLogButton.addEventListener("click", async () => {
   await copyLog(els.studioLogOutput);
 });
@@ -2747,6 +2790,7 @@ function setStudioBusy(isBusy) {
   els.brushSizeSelect.disabled = isBusy;
   els.copyButton.disabled = isBusy || state.commands.length === 0;
   els.downloadButton.disabled = isBusy || state.commands.length === 0;
+  els.offlineUpload.disabled = uploadingOffline || isBusy || state.commands.length === 0;
   syncStudioUi();
 }
 

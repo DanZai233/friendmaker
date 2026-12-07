@@ -1532,6 +1532,34 @@ input[type="range"] {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
+.panel-script:has(.studio-offline) {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+
+.studio-offline summary {
+  cursor: pointer;
+  color: var(--text);
+}
+
+.studio-offline form {
+  flex-wrap: wrap;
+}
+
+.studio-offline input {
+  min-width: 0;
+  width: 10.5rem;
+  max-width: 100%;
+}
+
+.studio-offline p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-offline p:empty {
+  display: none;
+}
+
 .log-output {
   margin: 0;
   padding: 10px;

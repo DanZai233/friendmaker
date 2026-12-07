@@ -1,0 +1,119 @@
+#include "usb_controller.h"
+
+#include <USB.h>
+#include <tusb.h>
+
+namespace {
+// HORIPAD S compatibility descriptor from Friend Maker PR #79 (Pegaiur).
+constexpr uint8_t kReportDescriptor[] = {
+    0x05,0x01, 0x09,0x05, 0xa1,0x01,
+    0x15,0x00,0x25,0x01, 0x35,0x00,0x45,0x01,
+    0x75,0x01,0x95,0x0e,
+    0x05,0x09, 0x19,0x01,0x29,0x0e, 0x81,0x02,
+    0x95,0x02, 0x81,0x01,
+    0x05,0x01, 0x25,0x07, 0x46,0x3b,0x01,
+    0x75,0x04, 0x95,0x01, 0x65,0x14, 0x09,0x39, 0x81,0x42,
+    0x65,0x00, 0x95,0x01, 0x81,0x01,
+    0x26,0xff,0x00, 0x46,0xff,0x00,
+    0x09,0x30,0x09,0x31,0x09,0x32,0x09,0x35,
+    0x75,0x08, 0x95,0x04, 0x81,0x02,
+    0x75,0x08, 0x95,0x01, 0x81,0x01, 0xc0,
+};
+constexpr uint8_t kNeutral[] = {0, 0, 8, 128, 128, 128, 128, 0};
+
+// Indexed by ControllerButton order, through RStick.
+constexpr uint8_t kUsbButtonBits[] = {2, 1, 3, 0, 4, 5, 6, 7, 9, 8, 12, 13, 10, 11};
+
+uint8_t axis(int value) {
+  return value < 0 ? 0 : value > 0 ? 255 : 128;
+}
+
+uint8_t hat(uint32_t mask) {
+  const bool up = mask & controllerButtonMask(ControllerButton::DpadUp);
+  const bool down = mask & controllerButtonMask(ControllerButton::DpadDown);
+  const bool left = mask & controllerButtonMask(ControllerButton::DpadLeft);
+  const bool right = mask & controllerButtonMask(ControllerButton::DpadRight);
+  if (up && !down) return left && !right ? 7 : right && !left ? 1 : 0;
+  if (down && !up) return left && !right ? 5 : right && !left ? 3 : 4;
+  if (left != right) return left ? 6 : 2;
+  return 8;
+}
+}
+
+UsbController::UsbController(Check canStartInput, Check canContinueInput)
+    : canStartInput_(canStartInput), canContinueInput_(canContinueInput) {}
+
+void UsbController::begin() {
+  USB.VID(0x0f0d);
+  USB.PID(0x00c1);
+  USB.usbClass(0);
+  USB.usbSubClass(0);
+  USB.usbProtocol(0);
+  USB.manufacturerName("HORI CO.,LTD.");
+  USB.productName("HORIPAD S");
+  USBHID::addDevice(this, sizeof(kReportDescriptor));
+  hid_.begin();
+  USB.begin();
+}
+
+uint16_t UsbController::_onGetDescriptor(uint8_t *buffer) {
+  memcpy(buffer, kReportDescriptor, sizeof(kReportDescriptor));
+  return sizeof(kReportDescriptor);
+}
+
+bool UsbController::mounted() const {
+  return tud_mounted() && !tud_suspended();
+}
+
+void UsbController::printStatus(Print &output) const {
+  output.printf("INFO transport=switch2-usb mounted=%s\n", mounted() ? "true" : "false");
+}
+
+bool UsbController::send(const uint8_t *report) {
+  const uint32_t start = millis();
+  while (mounted() && millis() - start < 100) {
+    if (hid_.ready() && hid_.SendReport(0, report, sizeof(kNeutral), 40)) return true;
+    delay(1);
+  }
+  return false;
+}
+
+bool UsbController::neutral() {
+  return send(kNeutral);
+}
+
+bool UsbController::hold(const uint8_t *report, uint16_t holdMs, uint16_t settleMs) {
+  if (!canStartInput_() || !send(report)) return false;
+  const uint32_t start = millis();
+  bool ok = true;
+  while (millis() - start < holdMs) {
+    if (!canContinueInput_() || !mounted()) {
+      ok = false;
+      break;
+    }
+    delay(1);
+  }
+  if (!neutral() || !ok) return false;
+
+  const uint32_t released = millis();
+  while (millis() - released < settleMs) {
+    if (!canContinueInput_() || !mounted()) return false;
+    delay(1);
+  }
+  return true;
+}
+
+bool UsbController::pressButtons(uint32_t buttonsMask, uint16_t holdMs, uint16_t settleMs) {
+  uint16_t usbMask = 0;
+  for (uint8_t i = 0; i < sizeof(kUsbButtonBits); ++i) {
+    if (buttonsMask & (1ul << i)) usbMask |= 1u << kUsbButtonBits[i];
+  }
+  const uint8_t report[] = {uint8_t(usbMask), uint8_t(usbMask >> 8),
+                            hat(buttonsMask), 128, 128, 128, 128, 0};
+  return hold(report, holdMs, settleMs);
+}
+
+bool UsbController::moveDirection(int x, int y, uint16_t holdMs, uint16_t settleMs) {
+  const uint8_t report[] = {0, 0, 8, axis(x), axis(y), 128, 128, 0};
+  return hold(report, holdMs, settleMs);
+}
