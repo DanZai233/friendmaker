@@ -54,6 +54,14 @@
               <span id="drawing-count"></span>
             </div>
             <progress id="drawing-progress" max="1" value="0" aria-label="绘画进度"></progress>
+            <label class="field" id="speed-field" for="drawing-speed" hidden>USB 绘画速度
+              <select id="drawing-speed">
+                <option value="script">跟随图纸（默认）</option>
+                <option value="fast">有线快速 · 40 / 30 ms</option>
+                <option value="turbo">极速试验 · 30 / 20 ms</option>
+              </select>
+              <small id="speed-note" hidden>更新 S3 固件后可调整速度。</small>
+            </label>
             <label class="field" for="jobs">板内图纸
               <select id="jobs"><option value="">没有图纸</option></select>
             </label>

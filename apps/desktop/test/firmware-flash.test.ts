@@ -316,7 +316,11 @@ test("controller firmware routes palette menu navigation through reliable input"
   );
   assert.match(
     controllerSource,
-    /moveCursor[\s\S]*transport_\.pressButton\(horizontalButton, buttonPressMs_, inputDelayMs_\)/u,
+    /moveCursor[\s\S]*transport_\.pressButton\(horizontalButton, canvasPressMs\(\), canvasReleaseMs\(\)\)/u,
+  );
+  assert.match(
+    controllerSource,
+    /pressPaletteDirection[\s\S]*DrawingSpeed::Fast: return transport_\.pressButtonReliable\(button, 55, 55\)/u,
   );
 });
 

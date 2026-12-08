@@ -17,6 +17,7 @@ std::atomic<const char *> message{""};
 struct Request {
   char value[64];
   bool test;
+  DrawingSpeed speed;
 };
 
 QueueHandle_t queue = nullptr;
@@ -53,7 +54,13 @@ bool waitForCanvas(uint32_t duration) {
   return canContinueInput();
 }
 
-bool runScript(const char *path) {
+bool beginsDrawing(const String &line) {
+  return line == "P" || line.startsWith("L ") || line.startsWith("DRAG ") ||
+      line.startsWith("C ") || line.startsWith("PC ") ||
+      (line.startsWith("BC ") && line != "BC RESET");
+}
+
+bool runScript(const char *path, DrawingSpeed speed) {
   File file = LittleFS.open(path);
   unsigned count = 0;
   if (!inspectScript(file, count).isEmpty() || !file.seek(0)) {
@@ -62,10 +69,12 @@ bool runScript(const char *path) {
   }
   total.store(count);
   controller.configureInputTiming(BUTTON_PRESS_DURATION_MS, INPUT_DELAY_MS, HOME_DURATION_MS);
+  controller.setDrawingSpeed(DrawingSpeed::Script);
   controller.resetBasicPaletteTracking();
   ScriptReader reader(file);
   String line;
   String error;
+  bool speedApplied = speed == DrawingSpeed::Script;
 
   for (;;) {
     if (!canStartInput()) return false;
@@ -73,6 +82,11 @@ bool runScript(const char *path) {
     if (result == ScriptReader::Result::End) return true;
     if (result == ScriptReader::Result::Invalid) return false;
     if (line.isEmpty()) continue;
+    // Keep the initial brush-picker navigation at the original timing.
+    if (!speedApplied && beginsDrawing(line)) {
+      controller.setDrawingSpeed(speed);
+      speedApplied = true;
+    }
     const bool ok = line.startsWith("W ") ? waitForCanvas(line.substring(2).toInt())
                                           : executeCommand(line, controller, error);
     if (!ok) {
@@ -108,7 +122,7 @@ void worker(void *) {
       success = executeCommand(String("BTN ") + request.value, controller, error);
       if (success) completed.store(1);
     } else {
-      success = runScript(request.value);
+      success = runScript(request.value, request.speed);
     }
     transport.neutral();
     if (!success && !*message.load()) {
@@ -122,7 +136,7 @@ void worker(void *) {
   }
 }
 
-bool submit(const String &value, bool test) {
+bool submit(const String &value, bool test, DrawingSpeed speed) {
   const std::lock_guard<std::mutex> lock(submissionMutex);
   expireManualInput();
   if (!queue || Runner::busy() || manualSession || !transport.mounted()) return false;
@@ -130,6 +144,7 @@ bool submit(const String &value, bool test) {
   if (value.length() >= sizeof(request.value)) return false;
   value.toCharArray(request.value, sizeof(request.value));
   request.test = test;
+  request.speed = speed;
   completed.store(0);
   total.store(test ? 1 : 0);
   message.store("");
@@ -202,12 +217,12 @@ const char *Runner::stateName(State current) {
   return "failed";
 }
 
-bool Runner::start(const String &path) { return submit(path, false); }
+bool Runner::start(const String &path, DrawingSpeed speed) { return submit(path, false, speed); }
 
 bool Runner::test(const String &button) {
   if (button != "LR" && button != "A" && button != "DLEFT" && button != "DRIGHT" &&
       button != "DUP" && button != "DDOWN") return false;
-  return submit(button, true);
+  return submit(button, true, DrawingSpeed::Script);
 }
 
 bool Runner::pause() {

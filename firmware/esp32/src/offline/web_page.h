@@ -60,6 +60,13 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
       <button class="primary" id="start" data-op="start">开始</button><button id="pause" data-op="pause">暂停</button>
       <button id="resume" data-op="resume">继续</button><button class="danger" id="stop" data-op="stop">停止</button>
     </div>
+    <label class="row" for="drawing-speed">USB 绘画速度
+      <select id="drawing-speed">
+        <option value="script">跟随图纸（默认）</option>
+        <option value="fast">有线快速 · 40 / 30 ms</option>
+        <option value="turbo">极速试验 · 30 / 20 ms</option>
+      </select>
+    </label>
     <p class="small">请先在 Switch 2 打开绘画画布，将光标置于图纸要求的起点。BOOT 短按开始、暂停或继续，长按 3 秒停止。</p>
   </section>
   <section>
@@ -217,6 +224,8 @@ function render(status) {
   el("keep-hotspot").checked = status.keepHotspot === true;
   el("keep-hotspot").disabled = working;
   const busy = ["running","paused","stopping","testing"].includes(status.state);
+  el("drawing-speed").value = status.drawingSpeed || "script";
+  el("drawing-speed").disabled = working || busy;
   el("start").disabled = working || busy || !status.usb || !status.selected;
   el("pause").disabled = working || status.state !== "running";
   el("resume").disabled = working || status.state !== "paused";
@@ -240,6 +249,12 @@ async function refresh() {
     await list();
   }
   render(status);
+  if (generated && !generating && !document.querySelector(".drawing-editor[open]") &&
+      generated.options.drawingSpeed !== status.drawingSpeed) {
+    const {title, pixels, options} = generated;
+    const updated = {...options, drawingSpeed:status.drawingSpeed};
+    presentDrawing(window.FriendMakerDrawing.generateDrawing(pixels, updated), title, pixels, updated);
+  }
 }
 async function list() {
   const names = await call("jobs");
@@ -277,6 +292,9 @@ el("key-form").onsubmit = async (event) => {
   try { await login(); } catch (e) { feedback(e.message); }
 };
 for (const button of document.querySelectorAll("[data-op]")) button.onclick = () => act(button.dataset.op);
+el("drawing-speed").onchange = (event) => {
+  act("speed", {speed:event.target.value}, false, "绘画速度已保存，下次开始时生效。");
+};
 for (const button of document.querySelectorAll("[data-button]")) button.onclick = () => act("test", {button:button.dataset.button});
 el("jobs").onchange = () => {
   if (el("jobs").value) act("select", {name:el("jobs").value});
@@ -377,6 +395,7 @@ el("from-image").onsubmit = async (event) => {
       brushSize: Number(el("image-brush").value),
       removeBackground: el("image-background").checked,
       continuousStroke: el("image-continuous").checked,
+      drawingSpeed: current?.drawingSpeed || "script",
     };
     presentDrawing(generateDrawing(pixels, options), file.name.replace(/\.[^.]+$/, ""), pixels, options);
   } catch (e) {
@@ -403,7 +422,7 @@ el("edit-drawing").onclick = () => {
   window.FriendMakerEditor.showDrawingEditor(plan.drawingDraft, (changes) => {
     const edits = new Map(options.edits);
     for (const [offset, color] of changes) edits.set(offset, color);
-    const updated = {...options, edits:[...edits]};
+    const updated = {...options, edits:[...edits], drawingSpeed:current?.drawingSpeed || "script"};
     presentDrawing(window.FriendMakerDrawing.generateDrawing(pixels, updated), title, pixels, updated);
   });
 };

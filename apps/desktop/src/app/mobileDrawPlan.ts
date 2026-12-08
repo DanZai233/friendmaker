@@ -4,6 +4,7 @@ import { pixelizeRaster } from "../image/pixelizeRaster.js";
 import { removeBorderBackground } from "../image/removeBackground.js";
 import { generateScanlinePlan } from "../path/scanline.js";
 import { serializeCommands } from "../protocol/serializer.js";
+import type { S3DrawingSpeed } from "../protocol/s3Timing.js";
 import type { BrushSize, ColorMode, DrawingProfile, RasterData } from "../types.js";
 import { buildDrawingPlayback } from "./drawingPlayback.js";
 import { buildDrawingDraft, type DrawingEdit } from "../image/drawingEdits.js";
@@ -12,7 +13,10 @@ export const CANVAS_SIZE = DEFAULT_PROFILE.canvasWidth;
 
 export function generateDrawing(
   pixels: Uint8ClampedArray,
-  options: { mode: ColorMode; colors: number; brushSize: BrushSize; removeBackground: boolean; continuousStroke?: boolean; edits?: DrawingEdit[] },
+  options: {
+    mode: ColorMode; colors: number; brushSize: BrushSize; removeBackground: boolean;
+    continuousStroke?: boolean; edits?: DrawingEdit[]; drawingSpeed?: S3DrawingSpeed;
+  },
 ) {
   const profile: DrawingProfile = {
     ...DEFAULT_PROFILE,
@@ -41,7 +45,7 @@ export function generateDrawing(
   }
   const { commands, resumePlan } = generateScanlinePlan(pixelMap, profile, undefined, undefined, options.continuousStroke);
   const scriptLines = serializeCommands(commands);
-  const playback = buildDrawingPlayback(commands, profile, resumePlan);
+  const playback = buildDrawingPlayback(commands, profile, resumePlan, options.drawingSpeed);
   return {
     script: scriptLines.join("\n") + "\n",
     commands: commands.length,

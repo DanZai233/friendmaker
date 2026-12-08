@@ -36,6 +36,7 @@ bool storageReady = false;
 bool preferencesReady = false;
 bool hotspot = false;
 bool keepHotspot = false;
+DrawingSpeed drawingSpeed = DrawingSpeed::Script;
 bool hotspotKeyChanged = false;
 uint32_t hotspotKeyChangedAt = 0;
 bool connected = false;
@@ -114,7 +115,13 @@ bool choose(const String &name) {
 bool startJob() {
   const std::lock_guard<std::mutex> lock(jobMutex);
   return storageReady && validName(selected) && LittleFS.exists(jobPath(selected)) &&
-      Runner::start(jobPath(selected));
+      Runner::start(jobPath(selected), drawingSpeed);
+}
+
+const char *drawingSpeedName(DrawingSpeed speed) {
+  if (speed == DrawingSpeed::Fast) return "fast";
+  if (speed == DrawingSpeed::Turbo) return "turbo";
+  return "script";
 }
 
 void status() {
@@ -126,6 +133,7 @@ void status() {
       ",\"usb\":" + (Runner::online() ? "true" : "false") +
       ",\"storage\":" + (storageReady ? "true" : "false") +
       ",\"keepHotspot\":" + (keepHotspot ? "true" : "false") +
+      ",\"drawingSpeed\":" + jsonString(drawingSpeedName(drawingSpeed)) +
       ",\"hostname\":" + jsonString(mdnsHostname + ".local") +
       ",\"selected\":" + jsonString(selected) +
       ",\"ip\":" + jsonString(connected ? WiFi.localIP().toString() : "") + "}";
@@ -260,6 +268,26 @@ void handleControl() {
   if (route == "/api/stop") ok = Runner::stop();
   if (route == "/api/test") ok = Runner::test(server.arg("button"));
   if (!ok) return error(409, "Action unavailable. Check the drawing selection, USB, and current status.");
+  json(200, "{\"ok\":true}");
+}
+
+void handleDrawingSpeed() {
+  if (!checkAccess()) return;
+  const String value = server.arg("speed");
+  DrawingSpeed speed;
+  if (value == "script") speed = DrawingSpeed::Script;
+  else if (value == "fast") speed = DrawingSpeed::Fast;
+  else if (value == "turbo") speed = DrawingSpeed::Turbo;
+  else return error(400, "Invalid drawing speed.");
+
+  const std::lock_guard<std::mutex> lock(jobMutex);
+  if (Runner::busy()) return error(409, "Stop the current drawing first.");
+  if (drawingSpeed != speed) {
+    if (!preferencesReady || preferences.putUChar("draw-speed", uint8_t(speed)) == 0) {
+      return error(500, "Could not save the drawing speed.");
+    }
+    drawingSpeed = speed;
+  }
   json(200, "{\"ok\":true}");
 }
 
@@ -450,6 +478,8 @@ void setup() {
     if (preferencesReady) preferences.putString("key", accessKey);
   }
   keepHotspot = preferences.getBool("keep-ap", false);
+  const uint8_t storedSpeed = preferences.getUChar("draw-speed", uint8_t(DrawingSpeed::Script));
+  if (storedSpeed <= uint8_t(DrawingSpeed::Turbo)) drawingSpeed = DrawingSpeed(storedSpeed);
   uint8_t mac[6] = {};
   esp_read_mac(mac, ESP_MAC_WIFI_STA);
   char deviceId[7];
@@ -486,6 +516,7 @@ void setup() {
   server.on("/api/pause", HTTP_POST, handleControl);
   server.on("/api/resume", HTTP_POST, handleControl);
   server.on("/api/stop", HTTP_POST, handleControl);
+  server.on("/api/speed", HTTP_POST, handleDrawingSpeed);
   server.on("/api/test", HTTP_POST, handleControl);
   server.on("/api/wifi", HTTP_POST, handleWifi);
   server.on("/api/key", HTTP_POST, handleDeviceKey);

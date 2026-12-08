@@ -40,16 +40,23 @@ test("the S3 workspace serves its own UI and proxies only supported device contr
       return Response.json({ usb: true, state: "ready", selected: "draw.txt" });
     }
     assert.equal(init.method, "POST");
-    assert.equal((init.body as URLSearchParams).get("name"), "draw.txt");
+    if (expectedAction === "speed") {
+      assert.equal((init.body as URLSearchParams).get("speed"), "fast");
+    } else {
+      assert.equal((init.body as URLSearchParams).get("name"), "draw.txt");
+    }
     return Response.json({ ok: true });
   });
 
   assert.equal((await request({ action: "wifi" })).status, 400);
   assert.equal((await request({ address: "127.0.0.1", action: "status" })).status, 400);
+  assert.equal((await request({ action: "speed", speed: "1ms" })).status, 400);
   assert.equal(upstream.mock.callCount(), 0);
   assert.deepEqual(await (await request({ action: "status" })).json(), {
     result: { usb: true, state: "ready", selected: "draw.txt" },
   });
   expectedAction = "select";
   assert.deepEqual(await (await request({ action: "select", name: "draw.txt" })).json(), { result: { ok: true } });
+  expectedAction = "speed";
+  assert.deepEqual(await (await request({ action: "speed", speed: "fast" })).json(), { result: { ok: true } });
 });

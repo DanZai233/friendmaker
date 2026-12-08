@@ -11,6 +11,7 @@ import {
 } from "../path/scanline.js";
 import { serializeCommands } from "../protocol/serializer.js";
 import type { DrawCommand } from "../protocol/commands.js";
+import type { S3DrawingSpeed } from "../protocol/s3Timing.js";
 import type { CanvasBounds, DrawingMask, DrawingProfile, PixelMap, ResumePlan } from "../types.js";
 import { buildDrawingPlayback } from "./drawingPlayback.js";
 import { buildDrawingDraft } from "../image/drawingEdits.js";
@@ -59,6 +60,7 @@ export async function generateDrawPlan(
     pathStrategy?: PathStrategy;
     recenterStrategy?: RecenterStrategy;
     continuousStroke?: boolean;
+    drawingSpeed?: S3DrawingSpeed;
     edits?: unknown;
   },
 ): Promise<DrawPlan> {
@@ -80,7 +82,7 @@ export async function generateDrawPlan(
   const drawCommands = scanlinePlan.commands;
   const imageBounds = calculateCanvasBounds(pixelMap, profile);
   const pathStats = calculatePathStats(drawCommands, scanlinePlan.recenterStats);
-  const playback = buildDrawingPlayback(drawCommands, profile, scanlinePlan.resumePlan);
+  const playback = buildDrawingPlayback(drawCommands, profile, scanlinePlan.resumePlan, options?.drawingSpeed);
   const paletteHexes = Array.from(
     pixelMap
       .flatMap((row) =>

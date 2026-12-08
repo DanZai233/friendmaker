@@ -71,6 +71,25 @@ test("continuous strokes turn inside connected areas and replay the same colors 
   }
 });
 
+test("S3 speed changes preserve drawing commands and setup timing while shortening the drawing playback", () => {
+  const options = { mode: "official", colors: 8, brushSize: 3, removeBackground: false, continuousStroke: true } as const;
+  const stable = generateDrawing(sample(), options);
+  const fast = generateDrawing(sample(), { ...options, drawingSpeed: "fast" });
+  const turbo = generateDrawing(sample(), { ...options, drawingSpeed: "turbo" });
+  assert.equal(fast.script, stable.script);
+  assert.equal(turbo.script, stable.script);
+  assert.deepEqual(fast.playback.durations.slice(0, stable.playback.brushSetupEnd),
+    stable.playback.durations.slice(0, stable.playback.brushSetupEnd));
+  assert.ok(fast.estimatedRuntimeMs < stable.estimatedRuntimeMs);
+  assert.ok(turbo.estimatedRuntimeMs < fast.estimatedRuntimeMs);
+  const dragIndex = stable.scriptLines.findIndex((line) => line.startsWith("DRAG "));
+  assert.ok(dragIndex >= 0);
+  const pulses = stable.scriptLines[dragIndex]!.slice(5).length + 1;
+  assert.equal(stable.playback.durations[dragIndex], pulses * 110);
+  assert.equal(fast.playback.durations[dragIndex], pulses * 70);
+  assert.equal(turbo.playback.durations[dragIndex], pulses * 50);
+});
+
 test("low color counts merge similar fills while preserving small areas of contrasting color", () => {
   const rgba = new Uint8ClampedArray(CANVAS_SIZE * CANVAS_SIZE * 4);
   for (let x = 120; x < 138; x += 1) {

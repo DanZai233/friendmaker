@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include "../controller.h"
 #include "gamepad_input.h"
 
 namespace Runner {
@@ -20,7 +21,7 @@ bool online();
 bool busy();
 Status status();
 const char *stateName(State state);
-bool start(const String &path);
+bool start(const String &path, DrawingSpeed speed);
 bool test(const String &button);
 bool pause();
 bool resume();

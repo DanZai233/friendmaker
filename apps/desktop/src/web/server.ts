@@ -38,6 +38,7 @@ import { SimulatedAckSender } from "../simulator/sender.js";
 import type { ResumePlan, SenderControls } from "../types.js";
 import { discoverOfflineDevices, isPrivateDeviceAddress } from "./offlineDiscovery.js";
 import { listS3UsbPorts, S3FirmwareFlasher } from "./s3Firmware.js";
+import { isS3DrawingSpeed } from "../protocol/s3Timing.js";
 import {
   RecoverySessionStore,
   applyRecoveryProgress,
@@ -1339,6 +1340,7 @@ async function handleGenerate(request: IncomingMessage, response: ServerResponse
     buttonPressDuration?: number;
     recenterStrategy?: "off" | "time-saving";
     continuousStroke?: boolean;
+    drawingSpeed?: unknown;
     edits?: unknown;
   };
 
@@ -1398,6 +1400,7 @@ async function handleGenerate(request: IncomingMessage, response: ServerResponse
       drawingMask,
       recenterStrategy: body.recenterStrategy === "time-saving" ? "time-saving" : "off",
       continuousStroke: body.continuousStroke === true,
+      drawingSpeed: isS3DrawingSpeed(body.drawingSpeed) ? body.drawingSpeed : "script",
       edits: body.edits,
     },
   );
@@ -2327,13 +2330,13 @@ async function handleOfflineUpload(request: IncomingMessage, response: ServerRes
 
 async function handleS3Device(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const body = await readJsonBody(request, 4096) as {
-    address?: unknown; key?: unknown; action?: unknown; name?: unknown;
+    address?: unknown; key?: unknown; action?: unknown; name?: unknown; speed?: unknown;
   } | null;
   const { address, key } = getOfflineCredentials(body);
   const action = body?.action;
   const isRead = action === "status" || action === "jobs";
   if (!isRead && action !== "start" && action !== "pause" && action !== "resume" &&
-      action !== "stop" && action !== "select") {
+      action !== "stop" && action !== "select" && action !== "speed") {
     throw new HttpError(400, "不支持此设备操作。");
   }
   const form = new URLSearchParams();
@@ -2342,6 +2345,10 @@ async function handleS3Device(request: IncomingMessage, response: ServerResponse
       throw new HttpError(400, "图纸名称无效。");
     }
     form.set("name", body.name);
+  }
+  if (action === "speed") {
+    if (!isS3DrawingSpeed(body?.speed)) throw new HttpError(400, "绘画速度档位无效。");
+    form.set("speed", body.speed);
   }
   let result: Response;
   try {

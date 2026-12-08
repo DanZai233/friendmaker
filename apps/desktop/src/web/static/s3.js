@@ -21,6 +21,7 @@ const state = {
   readingKey: false,
 };
 const runningStates = new Set(["running", "paused", "stopping", "testing"]);
+const drawingSpeeds = new Set(["script", "fast", "turbo"]);
 const actionButtons = [...document.querySelectorAll("[data-action]")];
 const settings = el("convert");
 const deviceNote = el("device-note");
@@ -56,6 +57,10 @@ function isIdle() {
   return Boolean(state.device && !runningStates.has(state.device.state));
 }
 
+function drawingSpeed() {
+  return drawingSpeeds.has(state.device?.drawingSpeed) ? state.device.drawingSpeed : "script";
+}
+
 function render() {
   const device = state.device;
   const connected = Boolean(state.session && device);
@@ -77,6 +82,11 @@ function render() {
     el("drawing-count").textContent = device.total ? `${device.completed} / ${device.total}` : "";
     el("drawing-progress").max = device.total || 1;
     el("drawing-progress").value = device.completed || 0;
+    const speedSupported = drawingSpeeds.has(device.drawingSpeed);
+    el("speed-field").hidden = false;
+    el("speed-note").hidden = speedSupported;
+    el("drawing-speed").value = drawingSpeed();
+    el("drawing-speed").disabled = !speedSupported || state.controlling || !isIdle();
     el("control-link").href = `http://${state.session.address}/`;
     el("gamepad-link").href = `http://${state.session.address}:81/gamepad`;
     const allowed = {
@@ -132,8 +142,8 @@ function clearConnection() {
   render();
 }
 
-async function deviceRequest(session, action, name) {
-  const { result } = await request("/api/s3/device", { ...session, action, name });
+async function deviceRequest(session, action, params) {
+  const { result } = await request("/api/s3/device", { ...session, action, ...params });
   return result;
 }
 
@@ -148,6 +158,7 @@ function renderJobs() {
 async function refreshDevice(session, includeJobs = false) {
   const device = await deviceRequest(session, "status");
   if (state.session !== session) return;
+  const oldSpeed = drawingSpeed();
   const selectionChanged = device.selected !== state.device?.selected;
   state.device = device;
   if (includeJobs || (device.selected && !state.jobs.includes(device.selected))) {
@@ -157,6 +168,8 @@ async function refreshDevice(session, includeJobs = false) {
     renderJobs();
   } else if (selectionChanged) renderJobs();
   render();
+  if (oldSpeed !== drawingSpeed() && (state.plan || state.generating) &&
+      !document.querySelector(".drawing-editor[open]")) void generate();
 }
 
 el("discover").onclick = discover;
@@ -194,13 +207,13 @@ el("connect-form").onsubmit = async (event) => {
   }
 };
 
-async function operate(action, name) {
+async function operate(action, params) {
   const session = state.session;
   if (!session || state.controlling) return;
   state.controlling = true;
   render();
   try {
-    await deviceRequest(session, action, name);
+    await deviceRequest(session, action, params);
     await refreshDevice(session);
     if (state.session === session) note(deviceNote, "");
   } catch (error) {
@@ -215,8 +228,11 @@ async function operate(action, name) {
 }
 for (const button of actionButtons) button.onclick = () => operate(button.dataset.action);
 el("jobs").onchange = () => {
-  if (el("jobs").value) void operate("select", el("jobs").value);
+  if (el("jobs").value) void operate("select", { name: el("jobs").value });
   else renderJobs();
+};
+el("drawing-speed").onchange = (event) => {
+  if (drawingSpeeds.has(event.target.value)) void operate("speed", { speed: event.target.value });
 };
 
 setInterval(async () => {
@@ -280,6 +296,7 @@ async function generate(edits) {
   try {
     const plan = await request("/api/generate", {
       ...options, imageDataUrl: image, continuousStroke: el("drag").checked, edits: appliedEdits,
+      drawingSpeed: drawingSpeed(),
     });
     if (state.generation !== generation) return;
     state.plan = { ...plan, signature, edits: appliedEdits, image };

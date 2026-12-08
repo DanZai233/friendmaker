@@ -5,12 +5,15 @@
 #include "config.h"
 #include "controller_transport.h"
 
+enum class DrawingSpeed : uint8_t { Script, Fast, Turbo };
+
 class SwitchController {
  public:
   explicit SwitchController(ControllerTransport &transport);
 
   void begin();
   void configureInputTiming(uint16_t buttonPressMs, uint16_t inputDelayMs, uint16_t homeMs);
+  void setDrawingSpeed(DrawingSpeed speed) { drawingSpeed_ = speed; }
   bool moveHome();
   bool moveCursor(int dx, int dy);
   bool moveStick(int x, int y, uint16_t holdMs);
@@ -42,8 +45,12 @@ class SwitchController {
   uint16_t buttonPressMs_ = BUTTON_PRESS_DURATION_MS;
   uint16_t inputDelayMs_ = INPUT_DELAY_MS;
   uint16_t homeMs_ = HOME_DURATION_MS;
+  DrawingSpeed drawingSpeed_ = DrawingSpeed::Script;
 
   void waitUntilReady() const;
+  uint16_t canvasPressMs() const;
+  uint16_t canvasReleaseMs() const;
+  bool pressPaletteDirection(ControllerButton button);
 };
 
 bool validDragDirections(const char *directions);

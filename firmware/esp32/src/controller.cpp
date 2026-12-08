@@ -114,6 +114,33 @@ void SwitchController::configureInputTiming(
   homeMs_ = homeMs;
 }
 
+uint16_t SwitchController::canvasPressMs() const {
+  switch (drawingSpeed_) {
+    case DrawingSpeed::Fast: return 40;
+    case DrawingSpeed::Turbo: return 30;
+    case DrawingSpeed::Script: return buttonPressMs_;
+  }
+  return buttonPressMs_;
+}
+
+uint16_t SwitchController::canvasReleaseMs() const {
+  switch (drawingSpeed_) {
+    case DrawingSpeed::Fast: return 30;
+    case DrawingSpeed::Turbo: return 20;
+    case DrawingSpeed::Script: return inputDelayMs_;
+  }
+  return inputDelayMs_;
+}
+
+bool SwitchController::pressPaletteDirection(ControllerButton button) {
+  switch (drawingSpeed_) {
+    case DrawingSpeed::Fast: return transport_.pressButtonReliable(button, 55, 55);
+    case DrawingSpeed::Turbo: return transport_.pressButtonReliable(button, 40, 40);
+    case DrawingSpeed::Script: return pressPaletteMenuButton(transport_, button);
+  }
+  return pressPaletteMenuButton(transport_, button);
+}
+
 void SwitchController::waitUntilReady() const {
   while (paused_) {
     delay(10);
@@ -136,13 +163,13 @@ bool SwitchController::moveCursor(int dx, int dy) {
   const ControllerButton verticalButton = dy < 0 ? ControllerButton::DpadUp : ControllerButton::DpadDown;
 
   for (int index = 0; index < abs(dx); index += 1) {
-    if (!transport_.pressButton(horizontalButton, buttonPressMs_, inputDelayMs_)) {
+    if (!transport_.pressButton(horizontalButton, canvasPressMs(), canvasReleaseMs())) {
       return false;
     }
   }
 
   for (int index = 0; index < abs(dy); index += 1) {
-    if (!transport_.pressButton(verticalButton, buttonPressMs_, inputDelayMs_)) {
+    if (!transport_.pressButton(verticalButton, canvasPressMs(), canvasReleaseMs())) {
       return false;
     }
   }
@@ -157,7 +184,7 @@ bool SwitchController::moveStick(int x, int y, uint16_t holdMs) {
 
 bool SwitchController::drawStroke() {
   waitUntilReady();
-  return transport_.pressButton(ControllerButton::A, buttonPressMs_, inputDelayMs_);
+  return transport_.pressButton(ControllerButton::A, canvasPressMs(), canvasReleaseMs());
 }
 
 bool SwitchController::drawLine(int dx, int dy, uint8_t stride) {
@@ -176,7 +203,9 @@ bool SwitchController::drawLine(int dx, int dy, uint8_t stride) {
   const uint32_t comboMask =
       controllerButtonMask(ControllerButton::A) | controllerButtonMask(directionButton);
 
-  if (!transport_.pressButton(ControllerButton::A, buttonPressMs_, inputDelayMs_)) {
+  const uint16_t pressMs = canvasPressMs();
+  const uint16_t releaseMs = canvasReleaseMs();
+  if (!transport_.pressButton(ControllerButton::A, pressMs, releaseMs)) {
     return false;
   }
 
@@ -187,12 +216,12 @@ bool SwitchController::drawLine(int dx, int dy, uint8_t stride) {
     // The stride only reduces how often we press A to paint the next tile.
     for (int hop = 0; hop < hopCount; hop += 1) {
       for (uint8_t moveStep = 0; moveStep < stride; moveStep += 1) {
-        if (!transport_.pressButton(directionButton, buttonPressMs_, inputDelayMs_)) {
+        if (!transport_.pressButton(directionButton, pressMs, releaseMs)) {
           return false;
         }
       }
 
-      if (!transport_.pressButton(ControllerButton::A, buttonPressMs_, inputDelayMs_)) {
+      if (!transport_.pressButton(ControllerButton::A, pressMs, releaseMs)) {
         return false;
       }
     }
@@ -201,7 +230,7 @@ bool SwitchController::drawLine(int dx, int dy, uint8_t stride) {
   }
 
   for (int step = 0; step < steps; step += 1) {
-    if (!transport_.pressButtons(comboMask, buttonPressMs_, inputDelayMs_)) {
+    if (!transport_.pressButtons(comboMask, pressMs, releaseMs)) {
       return false;
     }
   }
@@ -221,7 +250,7 @@ bool validDragDirections(const char *directions) {
 
 bool SwitchController::dragStroke(const char *directions) {
   waitUntilReady();
-  return transport_.dragStroke(directions, buttonPressMs_, inputDelayMs_);
+  return transport_.dragStroke(directions, canvasPressMs(), canvasReleaseMs());
 }
 
 bool SwitchController::holdButton(ControllerButton button, uint16_t holdMs) {
@@ -272,13 +301,13 @@ bool SwitchController::selectColor(int index) {
   delay(COLOR_PALETTE_MENU_OPEN_SETTLE_MS);
 
   for (int step = 0; step < COLOR_PALETTE_RESET_TO_BOTTOM_STEPS; step += 1) {
-    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadDown)) {
+    if (!pressPaletteDirection(ControllerButton::DpadDown)) {
       return false;
     }
   }
 
   for (int step = 0; step < (COLOR_PALETTE_SLOT_COUNT - 1 - slotIndex); step += 1) {
-    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadUp)) {
+    if (!pressPaletteDirection(ControllerButton::DpadUp)) {
       return false;
     }
   }
@@ -311,13 +340,13 @@ bool SwitchController::configurePaletteSlot(int index, uint8_t red, uint8_t gree
   delay(COLOR_PALETTE_MENU_OPEN_SETTLE_MS);
 
   for (int step = 0; step < COLOR_PALETTE_RESET_TO_BOTTOM_STEPS; step += 1) {
-    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadDown)) {
+    if (!pressPaletteDirection(ControllerButton::DpadDown)) {
       return false;
     }
   }
 
   for (int step = 0; step < (COLOR_PALETTE_SLOT_COUNT - 1 - slotIndex); step += 1) {
-    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadUp)) {
+    if (!pressPaletteDirection(ControllerButton::DpadUp)) {
       return false;
     }
   }
@@ -398,13 +427,13 @@ bool SwitchController::configureBasicPaletteSlot(int index, uint8_t row, uint8_t
   delay(COLOR_PALETTE_MENU_OPEN_SETTLE_MS);
 
   for (int step = 0; step < COLOR_PALETTE_RESET_TO_BOTTOM_STEPS; step += 1) {
-    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadDown)) {
+    if (!pressPaletteDirection(ControllerButton::DpadDown)) {
       return false;
     }
   }
 
   for (int step = 0; step < (COLOR_PALETTE_SLOT_COUNT - 1 - slotIndex); step += 1) {
-    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadUp)) {
+    if (!pressPaletteDirection(ControllerButton::DpadUp)) {
       return false;
     }
   }
@@ -427,13 +456,13 @@ bool SwitchController::configureBasicPaletteSlot(int index, uint8_t row, uint8_t
   const ControllerButton horizontalButton = colDelta < 0 ? ControllerButton::DpadLeft : ControllerButton::DpadRight;
 
   for (int step = 0; step < abs(rowDelta); step += 1) {
-    if (!pressPaletteMenuButton(transport_, verticalButton)) {
+    if (!pressPaletteDirection(verticalButton)) {
       return false;
     }
   }
 
   for (int step = 0; step < abs(colDelta); step += 1) {
-    if (!pressPaletteMenuButton(transport_, horizontalButton)) {
+    if (!pressPaletteDirection(horizontalButton)) {
       return false;
     }
   }

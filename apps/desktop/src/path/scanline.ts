@@ -32,6 +32,7 @@ import {
   updateBasicPaletteTimingState,
 } from "../protocol/paletteTiming.js";
 import { serializeCommand, serializeCommands } from "../protocol/serializer.js";
+import { S3_SPEED_TIMING, type S3DrawingSpeed } from "../protocol/s3Timing.js";
 
 export type PathStrategy = "scanline" | "nearest";
 export type RecenterStrategy = "off" | "time-saving";
@@ -57,6 +58,9 @@ const RECENTER_STICK_HOLD_MS = 2_000;
 const RECENTER_RELEASE_SETTLE_WAIT_MS = 1_000;
 const RECENTER_UI_SETTLE_WAIT_MS = 500;
 const COLOR_SELECT_CANVAS_SETTLE_WAIT_MS = 500;
+const DRAWING_START_COMMANDS = new Set<DrawCommand["type"]>([
+  "draw", "line", "drag", "color", "paletteConfig", "basicPaletteConfig",
+]);
 const MAX_DRAG_STEPS = 60;
 const MAX_NEAREST_DRAG_PIXELS = 2000;
 const NEIGHBOR_OFFSETS = [
@@ -1123,15 +1127,25 @@ export function estimateRuntimeMs(commands: DrawCommand[], profile: DrawingProfi
   return getCommandDurationsMs(commands, profile).reduce((total, duration) => total + duration, 0);
 }
 
-export function getCommandDurationsMs(commands: DrawCommand[], profile: DrawingProfile): number[] {
+export function getCommandDurationsMs(
+  commands: DrawCommand[], profile: DrawingProfile, drawingSpeed: S3DrawingSpeed = "script",
+): number[] {
   let timing = {
     buttonPressMs: profile.buttonPressDuration,
     inputDelayMs: profile.inputDelay,
     homeMs: profile.homeDuration,
   };
   const basicPaletteState = createBasicPaletteTimingState();
+  const preset = drawingSpeed === "script" ? undefined : S3_SPEED_TIMING[drawingSpeed];
+  const paletteTiming = preset ? { paletteDirectionMs: preset.paletteDirectionMs } : {};
+  let drawingStarted = false;
 
   return commands.map((command) => {
+    if (DRAWING_START_COMMANDS.has(command.type)) {
+      drawingStarted = true;
+    }
+    const canvasTiming = drawingStarted && preset ? preset : timing;
+    const canvasPulseMs = canvasTiming.buttonPressMs + canvasTiming.inputDelayMs;
     switch (command.type) {
       case "inputConfig":
         timing = {
@@ -1144,8 +1158,7 @@ export function getCommandDurationsMs(commands: DrawCommand[], profile: DrawingP
         return timing.homeMs * 2 + timing.inputDelayMs;
       case "move":
         return (
-          (Math.abs(command.dx) + Math.abs(command.dy)) *
-            (timing.buttonPressMs + timing.inputDelayMs)
+          (Math.abs(command.dx) + Math.abs(command.dy)) * canvasPulseMs
         );
       case "stick":
         return command.ms + timing.inputDelayMs;
@@ -1153,15 +1166,16 @@ export function getCommandDurationsMs(commands: DrawCommand[], profile: DrawingP
         {
           const metrics = getLineCommandMetrics(command.dx, command.dy, command.stride ?? 1);
 
-          return metrics.actionCount * (timing.buttonPressMs + timing.inputDelayMs);
+          return metrics.actionCount * canvasPulseMs;
         }
       case "draw":
+        return canvasPulseMs;
       case "press":
         return timing.buttonPressMs + timing.inputDelayMs;
       case "drag":
-        return (command.directions.length + 1) * (timing.buttonPressMs + timing.inputDelayMs);
+        return (command.directions.length + 1) * canvasPulseMs;
       case "color":
-        return estimateColorSelectDurationMs(command.index, timing);
+        return estimateColorSelectDurationMs(command.index, timing, paletteTiming);
       case "paletteConfig":
         {
           const hex = command.colorHex.replace(/^#/u, "");
@@ -1169,7 +1183,7 @@ export function getCommandDurationsMs(commands: DrawCommand[], profile: DrawingP
           const green = Number.parseInt(hex.slice(2, 4), 16);
           const blue = Number.parseInt(hex.slice(4, 6), 16);
 
-          return estimatePaletteConfigDurationMs(command.slot, red, green, blue, timing);
+          return estimatePaletteConfigDurationMs(command.slot, red, green, blue, timing, paletteTiming);
         }
       case "basicPaletteConfig":
         {
@@ -1178,7 +1192,7 @@ export function getCommandDurationsMs(commands: DrawCommand[], profile: DrawingP
             command.row,
             command.col,
             timing,
-            { basicPaletteState },
+            { ...paletteTiming, basicPaletteState },
           );
           updateBasicPaletteTimingState(
             basicPaletteState,
