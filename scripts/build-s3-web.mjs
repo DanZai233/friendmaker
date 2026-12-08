@@ -20,6 +20,8 @@ const bundle = await build({
 const modules = await Promise.all([
   ["drawingPlayback", "FriendMakerPlayback"],
   ["drawingEditor", "FriendMakerEditor"],
+  ["s3Status", "FriendMakerStatus"],
+  ["s3Cleanup", "FriendMakerCleanup"],
 ].map(([name, globalName]) => build({
   absWorkingDir: root,
   entryPoints: [`apps/desktop/src/web/static/${name}.js`],

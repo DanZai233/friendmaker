@@ -111,6 +111,9 @@ summary { cursor: pointer; font-size: .9rem; font-weight: 600; }
 .device-status { display: flex; justify-content: space-between; gap: .5rem; align-items: start; }
 .device-status small { display: block; }
 .device-controls progress { width: 100%; }
+.drawing-metrics { display: grid; gap: .2rem; overflow-wrap: anywhere; }
+.storage-details { display: grid; gap: .15rem; font-size: .85rem; }
+.storage-details progress { margin: 0; }
 .device-links { display: flex; gap: .65rem; flex-wrap: wrap; font-size: .9rem; }
 .device > .hint { padding-top: .68rem; margin-top: .85rem; border-top: 1px solid var(--divider); }
 
@@ -147,6 +150,13 @@ legend { font-size: .86rem; color: var(--text-muted); }
 .playback-canvas { position: relative; max-width: 100%; margin: .75rem auto; }
 .playback-canvas canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; background: #fff; }
 .playback-cursor { position: absolute; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #222; box-shadow: 0 0 0 1px #fff; transform: translate(-50%, -50%); pointer-events: none; }
+.s3-cleanup { width: min(34rem, calc(100% - 1.5rem)); max-height: 90vh; padding: 1rem; border: 1px solid var(--divider); border-radius: .85rem; color: var(--text); background: var(--surface); }
+.s3-cleanup::backdrop { background: #16251bad; }
+.s3-cleanup [data-instructions] { margin: .45rem 0 .8rem; color: var(--text-muted); }
+.cleanup-files { max-height: 42vh; overflow: auto; border-block: 1px solid var(--divider); }
+.cleanup-files label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .55rem; align-items: center; padding: .45rem .25rem; overflow-wrap: anywhere; cursor: pointer; }
+.cleanup-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .45rem; }
+.s3-cleanup [data-result]:empty { display: none; }
 
 @media (max-width: 1010px) {
   .drawing-workspace { grid-template-columns: minmax(0, 1fr); }

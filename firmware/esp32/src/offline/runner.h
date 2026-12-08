@@ -11,6 +11,8 @@ struct Status {
   unsigned completed;
   unsigned total;
   const char *message;
+  String drawingName;
+  uint64_t elapsedMs;
 };
 void begin(bool native = false);
 bool nativeGamepad();

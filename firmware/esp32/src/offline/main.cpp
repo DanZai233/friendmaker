@@ -6,6 +6,8 @@
 #include <WiFi.h>
 #include <esp_system.h>
 #include <esp_mac.h>
+#include <esp_littlefs.h>
+#include <errno.h>
 #include <mutex>
 
 #include "drawing_bundle.h"
@@ -24,6 +26,8 @@ constexpr char kIncomingFile[] = "/incoming.txt";
 constexpr char kKeyHeader[] = "X-FriendMaker-Key";
 constexpr char kHotspotName[] = "Nitendon S3";
 constexpr char kMdnsService[] = "friendmaker-s3";
+constexpr char kStoragePartition[] = "spiffs";
+constexpr unsigned kMaxJobs = 32;
 
 WebServer server(80);
 HotspotDns hotspotDns;
@@ -33,6 +37,7 @@ String selected;
 std::mutex jobMutex;
 bool bootTaskReady = false;
 bool storageReady = false;
+uint32_t libraryRevision = 0;
 bool preferencesReady = false;
 bool hotspot = false;
 bool keepHotspot = false;
@@ -48,6 +53,8 @@ String mdnsHostname;
 File incoming;
 String incomingName;
 String uploadError;
+const char *uploadErrorCode = nullptr;
+size_t expectedUploadBytes = 0;
 bool uploadComplete = false;
 
 String jsonString(const String &value) {
@@ -65,8 +72,10 @@ void json(int code, const String &body) {
   server.send(code, "application/json", body);
 }
 
-void error(int code, const String &message) {
-  json(code, String("{\"error\":") + jsonString(message) + "}");
+void error(int code, const String &message, const char *reason = nullptr) {
+  String body = String("{\"error\":") + jsonString(message);
+  if (reason) body += String(",\"code\":") + jsonString(reason);
+  json(code, body + "}");
 }
 
 bool validAccessKey(const String &key) {
@@ -130,8 +139,11 @@ void status() {
   String body = String("{\"state\":") + jsonString(Runner::stateName(state.state)) +
       ",\"message\":" + jsonString(state.message) +
       ",\"completed\":" + state.completed + ",\"total\":" + state.total +
+      ",\"drawingName\":" + jsonString(state.drawingName) +
+      ",\"elapsedMs\":" + static_cast<unsigned long long>(state.elapsedMs) +
       ",\"usb\":" + (Runner::online() ? "true" : "false") +
       ",\"storage\":" + (storageReady ? "true" : "false") +
+      ",\"libraryRevision\":" + libraryRevision +
       ",\"keepHotspot\":" + (keepHotspot ? "true" : "false") +
       ",\"drawingSpeed\":" + jsonString(drawingSpeedName(drawingSpeed)) +
       ",\"speedScope\":\"canvas\"" +
@@ -141,8 +153,7 @@ void status() {
   json(200, body);
 }
 
-void listJobs() {
-  if (!checkAccess()) return;
+String jobsJson(bool withSizes) {
   File directory = storageReady ? LittleFS.open(kJobDirectory) : File();
   String body = "[";
   if (directory) {
@@ -151,11 +162,34 @@ void listJobs() {
       name = name.substring(name.lastIndexOf('/') + 1);
       if (!file.isDirectory() && validName(name)) {
         if (body.length() > 1) body += ',';
-        body += jsonString(name);
+        if (withSizes) {
+          body += String("{\"name\":") + jsonString(name) + ",\"sizeBytes\":" + file.size() + "}";
+        } else {
+          body += jsonString(name);
+        }
       }
     }
   }
-  json(200, body + "]");
+  return body + "]";
+}
+
+void listJobs() {
+  if (checkAccess()) json(200, jobsJson(false));
+}
+
+void listLibrary() {
+  if (!checkAccess()) return;
+  size_t totalBytes = 0;
+  size_t usedBytes = 0;
+  String body = String("{\"revision\":") + libraryRevision + ",\"maxJobs\":" + kMaxJobs + ",\"storage\":";
+  if (storageReady && esp_littlefs_info(kStoragePartition, &totalBytes, &usedBytes) == ESP_OK) {
+    const size_t freeBytes = usedBytes < totalBytes ? totalBytes - usedBytes : 0;
+    body += String("{\"totalBytes\":") + totalBytes + ",\"usedBytes\":" + usedBytes +
+        ",\"freeBytes\":" + freeBytes + "}";
+  } else {
+    body += "null";
+  }
+  json(200, body + ",\"jobs\":" + jobsJson(true) + "}");
 }
 
 void handleJob() {
@@ -171,8 +205,22 @@ void handleJob() {
   } else {
     if (selected == name && !choose("")) return error(500, "Could not clear the selected drawing.");
     if (!LittleFS.remove(jobPath(name))) return error(500, "Could not delete the drawing.");
+    ++libraryRevision;
   }
   json(200, "{\"ok\":true}");
+}
+
+void reportUploadWriteFailure(int writeError, size_t pendingBytes) {
+  size_t capacity = 0;
+  size_t used = 0;
+  if (writeError == ENOSPC ||
+      (esp_littlefs_info(kStoragePartition, &capacity, &used) == ESP_OK &&
+       (capacity <= used || capacity - used < pendingBytes + 4096))) {
+    uploadError = "Flash storage is full. Delete drawings to make space.";
+    uploadErrorCode = "storage_full";
+  } else {
+    uploadError = "Could not write the upload to Flash.";
+  }
 }
 
 void receiveUpload() {
@@ -181,6 +229,8 @@ void receiveUpload() {
     case UPLOAD_FILE_START: {
       if (incoming) incoming.close();
       uploadError = "";
+      uploadErrorCode = nullptr;
+      expectedUploadBytes = 0;
       uploadComplete = false;
       incomingName = "";
       if (!authorized()) return;
@@ -202,27 +252,36 @@ void receiveUpload() {
         File directory = LittleFS.open(kJobDirectory);
         unsigned count = 0;
         for (File file = directory.openNextFile(); file; file = directory.openNextFile()) ++count;
-        if (count >= 32) {
-          uploadError = "The device holds up to 32 drawings. Delete one first.";
+        if (count >= kMaxJobs) {
+          uploadError = String("The device holds up to ") + kMaxJobs + " drawings. Delete one first.";
+          uploadErrorCode = "drawing_limit";
           return;
         }
       }
+      errno = 0;
       incoming = LittleFS.open(kIncomingFile, FILE_WRITE);
-      if (!incoming) uploadError = "Could not write the upload to Flash.";
+      if (!incoming) reportUploadWriteFailure(errno, 0);
       break;
     }
     case UPLOAD_FILE_WRITE:
       if (incoming && uploadError.isEmpty()) {
         if (upload.totalSize + upload.currentSize > kMaxScriptBytes) {
           uploadError = "Drawing exceeds 2 MiB.";
-        } else if (incoming.write(upload.buf, upload.currentSize) != upload.currentSize) {
-          uploadError = "Flash write failed.";
+        } else {
+          errno = 0;
+          const size_t written = incoming.write(upload.buf, upload.currentSize);
+          if (written != upload.currentSize) reportUploadWriteFailure(errno, upload.currentSize - written);
         }
       }
       break;
     case UPLOAD_FILE_END:
       uploadComplete = bool(incoming);
-      if (incoming) incoming.close();
+      expectedUploadBytes = upload.totalSize;
+      if (incoming) {
+        errno = 0;
+        incoming.close();
+        if (uploadError.isEmpty() && errno == ENOSPC) reportUploadWriteFailure(errno, 0);
+      }
       break;
     case UPLOAD_FILE_ABORTED:
       if (incoming) incoming.close();
@@ -238,12 +297,16 @@ void finishUpload() {
   if (uploadError.isEmpty()) {
     File file = LittleFS.open(kIncomingFile);
     unsigned count = 0;
-    uploadError = inspectScript(file, count);
+    if (file && file.size() < expectedUploadBytes) {
+      reportUploadWriteFailure(0, expectedUploadBytes - file.size());
+    } else {
+      uploadError = inspectScript(file, count);
+    }
     if (file) file.close();
   }
   if (!uploadError.isEmpty()) {
     if (storageReady) LittleFS.remove(kIncomingFile);
-    return error(400, uploadError);
+    return error(uploadErrorCode ? 507 : 400, uploadError, uploadErrorCode);
   }
   uploadComplete = false;
   const std::lock_guard<std::mutex> lock(jobMutex);
@@ -251,10 +314,13 @@ void finishUpload() {
     LittleFS.remove(kIncomingFile);
     return error(409, "Stop the current drawing first.");
   }
+  errno = 0;
   if (!LittleFS.rename(kIncomingFile, jobPath(incomingName))) {
+    reportUploadWriteFailure(errno, 0);
     LittleFS.remove(kIncomingFile);
-    return error(500, "Could not save the drawing.");
+    return error(uploadErrorCode ? 507 : 500, uploadError, uploadErrorCode);
   }
+  ++libraryRevision;
   if (!choose(incomingName)) return error(500, "Drawing saved, but selection could not be saved.");
   json(200, String("{\"name\":") + jsonString(incomingName) + "}");
 }
@@ -462,7 +528,7 @@ void setup() {
   Serial.begin(115200);
   preferencesReady = preferences.begin("fm-offline", false);
   Runner::begin(preferencesReady && preferences.getBool("usb-pro", false));
-  storageReady = preferencesReady && LittleFS.begin(!preferences.getBool("fs"));
+  storageReady = preferencesReady && LittleFS.begin(!preferences.getBool("fs"), "/littlefs", 10, kStoragePartition);
   if (storageReady) {
     if (!preferences.getBool("fs")) preferences.putBool("fs", true);
     LittleFS.remove(kIncomingFile);
@@ -510,6 +576,7 @@ void setup() {
   });
   server.on("/api/status", HTTP_GET, status);
   server.on("/api/jobs", HTTP_GET, listJobs);
+  server.on("/api/library", HTTP_GET, listLibrary);
   server.on("/api/upload", HTTP_POST, finishUpload, receiveUpload);
   server.on("/api/select", HTTP_POST, handleJob);
   server.on("/api/delete", HTTP_POST, handleJob);

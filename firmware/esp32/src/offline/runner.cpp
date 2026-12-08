@@ -3,7 +3,9 @@
 #include <atomic>
 #include <mutex>
 #include <LittleFS.h>
+#include <esp_timer.h>
 #include "../protocol.h"
+#include "drawing_timer.h"
 #include "script.h"
 #include "usb_controller.h"
 
@@ -22,9 +24,13 @@ struct Request {
 
 QueueHandle_t queue = nullptr;
 std::mutex submissionMutex;
+DrawingTimer drawingTimer;
+String drawingName;
 uint32_t manualSession = 0;
 uint32_t lastManualInput = 0;
 GamepadInput manualInput;
+
+uint64_t uptimeMs() { return uint64_t(esp_timer_get_time()) / 1000; }
 
 void expireManualInput() {
   if (manualSession && millis() - lastManualInput >= kGamepadLeaseMs) manualSession = 0;
@@ -128,11 +134,10 @@ void worker(void *) {
     if (!success && !*message.load()) {
       message.store(transport.mounted() ? "Drawing did not finish." : "USB controller disconnected.");
     }
-    State previous = state.load();
-    State next;
-    do {
-      next = previous == State::Stopping ? State::Stopped : success ? State::Done : State::Failed;
-    } while (!state.compare_exchange_weak(previous, next));
+    const std::lock_guard<std::mutex> lock(submissionMutex);
+    const State previous = state.load();
+    drawingTimer.pause(uptimeMs());
+    state.store(previous == State::Stopping ? State::Stopped : success ? State::Done : State::Failed);
   }
 }
 
@@ -148,8 +153,16 @@ bool submit(const String &value, bool test, DrawingSpeed speed) {
   completed.store(0);
   total.store(test ? 1 : 0);
   message.store("");
+  drawingTimer.reset();
+  drawingName.clear();
+  if (!test) {
+    const char *name = strrchr(request.value, '/');
+    drawingName = name ? name + 1 : request.value;
+    drawingTimer.resume(uptimeMs());
+  }
   state.store(test ? State::Testing : State::Running);
   if (xQueueSend(queue, &request, 0) == pdTRUE) return true;
+  drawingTimer.pause(uptimeMs());
   message.store("Internal task queue unavailable.");
   state.store(State::Failed);
   return false;
@@ -201,7 +214,10 @@ bool Runner::busy() {
       current == State::Stopping || current == State::Testing;
 }
 
-Runner::Status Runner::status() { return {state.load(), completed.load(), total.load(), message.load()}; }
+Runner::Status Runner::status() {
+  const std::lock_guard<std::mutex> lock(submissionMutex);
+  return {state.load(), completed.load(), total.load(), message.load(), drawingName, drawingTimer.elapsed(uptimeMs())};
+}
 
 const char *Runner::stateName(State current) {
   switch (current) {
@@ -226,19 +242,25 @@ bool Runner::test(const String &button) {
 }
 
 bool Runner::pause() {
-  auto expected = State::Running;
-  return state.compare_exchange_strong(expected, State::Paused);
+  const std::lock_guard<std::mutex> lock(submissionMutex);
+  if (state.load() != State::Running) return false;
+  drawingTimer.pause(uptimeMs());
+  state.store(State::Paused);
+  return true;
 }
 
 bool Runner::resume() {
-  auto expected = State::Paused;
-  return state.compare_exchange_strong(expected, State::Running);
+  const std::lock_guard<std::mutex> lock(submissionMutex);
+  if (state.load() != State::Paused) return false;
+  drawingTimer.resume(uptimeMs());
+  state.store(State::Running);
+  return true;
 }
 
 bool Runner::stop() {
-  auto previous = state.load();
-  while (previous == State::Running || previous == State::Paused || previous == State::Testing) {
-    if (state.compare_exchange_weak(previous, State::Stopping)) return true;
-  }
-  return false;
+  const std::lock_guard<std::mutex> lock(submissionMutex);
+  const State previous = state.load();
+  if (previous != State::Running && previous != State::Paused && previous != State::Testing) return false;
+  state.store(State::Stopping);
+  return true;
 }

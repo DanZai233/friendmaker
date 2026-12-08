@@ -22,6 +22,15 @@ input,select{max-width:100%}select{flex:1;min-width:9rem}button{cursor:pointer;m
 .small{font-size:.86rem;color:var(--muted)}.status{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 #usb{font-size:.88rem;border:1px solid var(--line);border-radius:2rem;padding:.2rem .65rem}
 progress{display:block;width:100%;height:.8rem;accent-color:var(--green);margin:.6rem 0}
+.storage-details{margin:.65rem 0;overflow-wrap:anywhere}
+.storage-details progress{margin:.25rem 0}
+.s3-cleanup{width:min(32rem,calc(100% - 2rem));max-height:90vh;padding:1rem;border:1px solid var(--line);border-radius:1rem;background:#f9fcf9;color:var(--ink)}
+.s3-cleanup::backdrop{background:#18241d99}
+.s3-cleanup p{margin:.55rem 0;overflow-wrap:anywhere}
+.cleanup-files{max-height:42vh;overflow:auto;border-block:1px solid var(--line)}
+.cleanup-files label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.55rem;padding:.55rem .25rem;overflow-wrap:anywhere;cursor:pointer}
+.cleanup-files input{width:1.1rem;height:1.1rem;accent-color:var(--green)}
+.cleanup-actions{display:flex;justify-content:flex-end;gap:.5rem;flex-wrap:wrap}
 summary{cursor:pointer;font-weight:600;padding:.32rem 0}#feedback{margin:.6rem 0;overflow-wrap:anywhere;color:#9b392f}
 .drawing-method{margin:.65rem 0 0;padding:.65rem .8rem}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.65rem;margin:.55rem 0}
@@ -56,6 +65,7 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
     <div class="status"><h2 id="active">未选择图纸</h2><span id="mode" class="small"></span></div>
     <progress id="progress" value="0" max="1" aria-label="绘画进度"></progress>
     <p id="count" class="small"></p>
+    <p id="drawing-metrics" class="small" hidden></p>
     <div class="row">
       <button class="primary" id="start" data-op="start">开始</button><button id="pause" data-op="pause">暂停</button>
       <button id="resume" data-op="resume">继续</button><button class="danger" id="stop" data-op="stop">停止</button>
@@ -72,7 +82,12 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
   </section>
   <section>
     <h2>图纸</h2>
-    <div class="row"><select id="jobs" aria-label="选择图纸"></select><button class="danger" id="delete">删除</button></div>
+    <div class="storage-details" id="storage-details" hidden>
+      <div class="status"><strong>板内空间</strong><span id="storage-free"></span></div>
+      <progress id="storage-progress" max="1" value="0" aria-label="板内空间使用量"></progress>
+      <p class="small" id="storage-usage"></p>
+    </div>
+    <div class="row"><select id="jobs" aria-label="选择图纸"></select><button class="danger" id="delete">清理图纸</button></div>
     <details class="drawing-method" open>
       <summary>从图片生成</summary>
       <form id="from-image">
@@ -178,11 +193,14 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
 <script src="/drawing.js"></script>
 <script>
 const el = (id) => document.getElementById(id);
+const {formatBytes, formatDrawingProgress, formatElapsed, formatJobLabel} = window.FriendMakerStatus;
+const {capacityIssue, capacityMessage, showCleanup, uploadCapacityIssue} = window.FriendMakerCleanup;
 el("gamepad").href = "http://" + location.hostname + ":81/gamepad";
 let key = sessionStorage.getItem("deviceKey") || "";
 let working = false;
 let polling = false;
 let current;
+let library;
 let generating = false;
 let generated = null;
 const states = {ready:"待机",running:"绘制中",paused:"已暂停",stopping:"正在停止",done:"已完成",stopped:"已停止",failed:"执行失败",testing:"测试中"};
@@ -205,7 +223,7 @@ async function call(path, body) {
       signal: abort.signal
     });
     const result = await res.json();
-    if (!res.ok) throw Object.assign(new Error(result.error || "设备请求失败"), {status:res.status});
+    if (!res.ok) throw Object.assign(new Error(result.error || "设备请求失败"), {status:res.status, code:result.code});
     return result;
   } finally {
     clearTimeout(timeout);
@@ -218,8 +236,12 @@ function render(status) {
   el("mode").textContent = states[status.state] || status.state;
   el("progress").max = status.total || 1;
   el("progress").value = status.completed || 0;
-  el("count").textContent = (status.total ? status.completed + " / " + status.total + " 条指令  " : "") +
-    (errors[status.message] || status.message);
+  el("count").textContent = [formatDrawingProgress(status.completed, status.total),
+    errors[status.message] || status.message].filter(Boolean).join(" · ");
+  el("drawing-metrics").hidden = !status.drawingName;
+  if (status.drawingName) {
+    el("drawing-metrics").textContent = status.drawingName + " · 绘制用时 " + formatElapsed(status.elapsedMs);
+  }
   el("network").textContent = status.ip ? "局域网地址 http://" + status.ip : "热点地址 http://192.168.4.1";
   el("network-host").textContent = status.hostname ? "本地设备名称 " + status.hostname : "";
   el("keep-hotspot").checked = status.keepHotspot === true;
@@ -233,7 +255,7 @@ function render(status) {
   el("stop").disabled = working || !busy || status.state === "stopping";
   el("jobs").value = status.selected;
   el("jobs").disabled = working || busy || !status.storage;
-  el("delete").disabled = el("jobs").disabled || !status.selected;
+  el("delete").disabled = el("jobs").disabled || !library?.jobs.length;
   el("file").disabled = el("jobs").disabled;
   el("send").disabled = el("jobs").disabled;
   el("save-generated").disabled = el("jobs").disabled || generating || !generated;
@@ -244,9 +266,10 @@ function render(status) {
     for (const field of el(id).elements) field.disabled = working || busy;
   }
 }
-async function refresh() {
+async function refresh(reloadLibrary = false) {
   const status = await call("status");
-  if (status.selected && !Array.from(el("jobs").options).some((option) => option.value === status.selected)) {
+  if (reloadLibrary || status.libraryRevision !== library?.revision ||
+      (status.selected && !Array.from(el("jobs").options).some((option) => option.value === status.selected))) {
     await list();
   }
   render(status);
@@ -258,13 +281,21 @@ async function refresh() {
   }
 }
 async function list() {
-  const names = await call("jobs");
-  const options = names.map((name) => new Option(name, name));
+  library = await call("library");
+  const options = library.jobs.map((job) => new Option(formatJobLabel(job), job.name));
   el("jobs").replaceChildren(new Option("选择图纸", ""), ...options);
+  el("storage-details").hidden = !library.storage;
+  if (library.storage) {
+    const {totalBytes, usedBytes, freeBytes} = library.storage;
+    el("storage-progress").max = totalBytes || 1;
+    el("storage-progress").value = usedBytes;
+    el("storage-free").textContent = "剩余 " + formatBytes(freeBytes);
+    el("storage-usage").textContent = formatBytes(usedBytes) + " / " + formatBytes(totalBytes) +
+      " · " + library.jobs.length + " / " + library.maxJobs + " 张";
+  }
 }
 async function login() {
-  await list();
-  await refresh();
+  await refresh(true);
   sessionStorage.setItem("deviceKey", key);
   el("panel").hidden = false;
   el("login").hidden = true;
@@ -277,8 +308,7 @@ async function act(action, params = {}, reload = false, note = "", report = feed
   report("");
   try {
     await call(action, data);
-    if (reload) await list();
-    await refresh();
+    await refresh(reload);
     report(note);
   } catch (e) { report(e.message); }
   finally {
@@ -301,11 +331,7 @@ el("jobs").onchange = () => {
   if (el("jobs").value) act("select", {name:el("jobs").value});
   else if (current) render(current);
 };
-el("delete").onclick = () => {
-  if (current && current.selected && confirm("删除 " + current.selected + "？")) {
-    act("delete", {name:current.selected}, true);
-  }
-};
+el("delete").onclick = () => openCleanup();
 function showNote(id, message) {
   el(id).textContent = errors[message] || message;
 }
@@ -317,12 +343,78 @@ function safeScriptName(title) {
   return (stem || "绘画") + "-" + Date.now() + ".txt";
 }
 
-function saveToBoard(file, noteId, name) {
-  const report = (message) => showNote(noteId, message);
-  if (file.size > 2 * 1024 * 1024) return report("图纸超过 2 MiB。");
+async function refreshAfterStorageChange() {
+  try { await refresh(true); } catch (error) { feedback(error.message); }
+}
+
+async function sendDrawing({file, noteId, name}) {
+  showNote(noteId, "正在上传…");
   const data = new FormData();
   data.set("script", file, name);
-  return act("upload", data, true, "已保存并选中，可以按 BOOT 开始。", report);
+  await call("upload", data);
+  showNote(noteId, "已保存并选中，可以按 BOOT 开始。");
+  await refreshAfterStorageChange();
+}
+
+function openCleanup(pending, issue) {
+  const options = pending ? {pendingSize:pending.file.size, issue} : undefined;
+  showCleanup(() => library?.jobs ?? [], async (names) => {
+    if (!current || el("jobs").disabled) throw new Error("请连接设备并停止当前绘画后再试。");
+    working = true;
+    render(current);
+    feedback("");
+    let deleted = 0;
+    try {
+      for (const name of names) {
+        await call("delete", new URLSearchParams({name}));
+        library.jobs = library.jobs.filter((job) => job.name !== name);
+        deleted += 1;
+      }
+      if (pending) {
+        await sendDrawing(pending);
+      } else {
+        feedback("已删除 " + deleted + " 张图纸。");
+        await refreshAfterStorageChange();
+      }
+    } catch (error) {
+      await refreshAfterStorageChange();
+      const capacity = uploadCapacityIssue(error);
+      const detail = capacity ? capacityMessage(capacity) + " 请再勾选要清理的图纸。" : errors[error.message] || error.message;
+      if (pending) showNote(pending.noteId, detail);
+      const failure = new Error(deleted ? "已删除 " + deleted + " 张。 " + detail : detail);
+      throw Object.assign(failure, {code:capacity});
+    } finally {
+      working = false;
+      render(current);
+    }
+  }, options);
+}
+
+async function saveToBoard(file, noteId, name) {
+  if (!current || el("jobs").disabled) return;
+  if (file.size > 2 * 1024 * 1024) return showNote(noteId, "图纸超过 2 MiB。");
+  const pending = {file, noteId, name};
+  const issue = capacityIssue(library, name, file.size);
+  if (issue) {
+    showNote(noteId, capacityMessage(issue));
+    openCleanup(pending, issue);
+    return;
+  }
+  working = true;
+  render(current);
+  try {
+    await sendDrawing(pending);
+  } catch (error) {
+    const capacity = uploadCapacityIssue(error);
+    showNote(noteId, capacity ? capacityMessage(capacity) : error.message);
+    if (capacity) {
+      await refreshAfterStorageChange();
+      openCleanup(pending, capacity);
+    }
+  } finally {
+    working = false;
+    render(current);
+  }
 }
 
 async function imagePixels(file, canvasSize, size) {

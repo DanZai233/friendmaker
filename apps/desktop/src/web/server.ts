@@ -2321,8 +2321,12 @@ async function handleOfflineUpload(request: IncomingMessage, response: ServerRes
   } catch {
     throw new HttpError(502, "Could not reach the ESP32-S3. Check its IP address and Wi-Fi.");
   }
-  const payload = await result.json().catch(() => null) as { name?: unknown; error?: unknown } | null;
+  const payload = await result.json().catch(() => null) as { name?: unknown; error?: unknown; code?: unknown } | null;
   if (!result.ok || payload?.name !== body.name) {
+    if (payload?.code === "storage_full" || payload?.code === "drawing_limit") {
+      json(response, 507, { error: payload.error, code: payload.code });
+      return;
+    }
     throw new HttpError(502, typeof payload?.error === "string" ? payload.error : "The ESP32-S3 did not save the drawing.");
   }
   json(response, 200, { name: payload.name, url: `http://${address}/` });
@@ -2334,13 +2338,13 @@ async function handleS3Device(request: IncomingMessage, response: ServerResponse
   } | null;
   const { address, key } = getOfflineCredentials(body);
   const action = body?.action;
-  const isRead = action === "status" || action === "jobs";
+  const isRead = action === "status" || action === "jobs" || action === "library";
   if (!isRead && action !== "start" && action !== "pause" && action !== "resume" &&
-      action !== "stop" && action !== "select" && action !== "speed") {
+      action !== "stop" && action !== "select" && action !== "delete" && action !== "speed") {
     throw new HttpError(400, "不支持此设备操作。");
   }
   const form = new URLSearchParams();
-  if (action === "select") {
+  if (action === "select" || action === "delete") {
     if (typeof body?.name !== "string" || Buffer.byteLength(body.name) > 48) {
       throw new HttpError(400, "图纸名称无效。");
     }
@@ -2381,7 +2385,7 @@ async function handleDiscovery(response: ServerResponse): Promise<void> {
 }
 
 const s3Assets = new Set([
-  "s3.css", "s3.js", "drawingEditor.css", "drawingEditor.js", "drawingPlayback.js",
+  "s3.css", "s3.js", "s3Status.js", "s3Cleanup.js", "drawingEditor.css", "drawingEditor.js", "drawingPlayback.js",
 ]);
 
 async function handleS3Request(request: IncomingMessage, response: ServerResponse, pathname: string,

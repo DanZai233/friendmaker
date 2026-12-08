@@ -18,7 +18,7 @@ test("offline upload forwards the full drawing and surfaces device rejection", a
   const name = "小图.txt";
   const script = "CFG INPUT 65 45 1800\nW 120\nM -1 1\nL 0 3\nE\n";
   const localFetch = globalThis.fetch;
-  let accepted = true;
+  let rejection: { status: number; body: { error: string; code?: string } } | undefined;
   const upload = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     assert.equal(url, `http://${address}/api/upload`);
     assert.equal(init.method, "POST");
@@ -27,8 +27,7 @@ test("offline upload forwards the full drawing and surfaces device rejection", a
     const contents = (init.body as FormData).get("script") as File;
     assert.equal(contents.name, name);
     assert.equal(await contents.text(), script);
-    return accepted ? Response.json({ name }) :
-      Response.json({ error: "Stop the current drawing first." }, { status: 409 });
+    return rejection ? Response.json(rejection.body, { status: rejection.status }) : Response.json({ name });
   });
 
   function send(ip: string) {
@@ -46,9 +45,15 @@ test("offline upload forwards the full drawing and surfaces device rejection", a
   const result = await send(address);
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), { name, url: `http://${address}/` });
-  accepted = false;
+  rejection = { status: 409, body: { error: "Stop the current drawing first." } };
   const busy = await send(address);
   assert.equal(busy.status, 502);
   assert.deepEqual(await busy.json(), { error: "Stop the current drawing first." });
-  assert.equal(upload.mock.callCount(), 3);
+  for (const code of ["storage_full", "drawing_limit"]) {
+    rejection = { status: 507, body: { error: "Delete drawings to make space.", code } };
+    const full = await send(address);
+    assert.equal(full.status, 507);
+    assert.deepEqual(await full.json(), rejection.body);
+  }
+  assert.equal(upload.mock.callCount(), 5);
 });

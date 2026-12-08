@@ -25,6 +25,12 @@ test("the S3 workspace serves its own UI and proxies only supported device contr
 
   const target = "192.168.4.1";
   const key = "8DigitK_";
+  const library = {
+    revision: 2,
+    maxJobs: 32,
+    storage: { totalBytes: 13565952, usedBytes: 20480, freeBytes: 13545472 },
+    jobs: [{ name: "draw.txt", sizeBytes: 9821 }],
+  };
   const request = (body: Record<string, unknown>) => localFetch(app.url + "/api/s3/device", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -39,6 +45,11 @@ test("the S3 workspace serves its own UI and proxies only supported device contr
       assert.equal(init.method, "GET");
       return Response.json({ usb: true, state: "ready", selected: "draw.txt" });
     }
+    if (expectedAction === "library") {
+      assert.equal(init.method, "GET");
+      assert.equal(init.body, undefined);
+      return Response.json(library);
+    }
     assert.equal(init.method, "POST");
     if (expectedAction === "speed") {
       assert.equal((init.body as URLSearchParams).get("speed"), "fast");
@@ -51,12 +62,17 @@ test("the S3 workspace serves its own UI and proxies only supported device contr
   assert.equal((await request({ action: "wifi" })).status, 400);
   assert.equal((await request({ address: "127.0.0.1", action: "status" })).status, 400);
   assert.equal((await request({ action: "speed", speed: "1ms" })).status, 400);
+  assert.equal((await request({ action: "delete" })).status, 400);
   assert.equal(upstream.mock.callCount(), 0);
   assert.deepEqual(await (await request({ action: "status" })).json(), {
     result: { usb: true, state: "ready", selected: "draw.txt" },
   });
+  expectedAction = "library";
+  assert.deepEqual(await (await request({ action: "library" })).json(), { result: library });
   expectedAction = "select";
   assert.deepEqual(await (await request({ action: "select", name: "draw.txt" })).json(), { result: { ok: true } });
+  expectedAction = "delete";
+  assert.deepEqual(await (await request({ action: "delete", name: "draw.txt" })).json(), { result: { ok: true } });
   expectedAction = "speed";
   assert.deepEqual(await (await request({ action: "speed", speed: "fast" })).json(), { result: { ok: true } });
 });

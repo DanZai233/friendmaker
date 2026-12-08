@@ -10,6 +10,8 @@ module.exports = {
     ...build.files,
     "!dist/apps/desktop/src/web/static/*",
     "dist/apps/desktop/src/web/static/s3.{html,js,css}",
+    "dist/apps/desktop/src/web/static/s3Status.js",
+    "dist/apps/desktop/src/web/static/s3Cleanup.js",
     "dist/apps/desktop/src/web/static/drawing{Editor,Playback}.{js,css}",
     "dist/apps/desktop/src/web/static/drawing-templates/**/*",
   ],

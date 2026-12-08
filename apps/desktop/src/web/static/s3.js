@@ -1,5 +1,7 @@
 import { showDrawingEditor } from "./drawingEditor.js";
 import { showDrawingPlayback } from "./drawingPlayback.js";
+import { formatBytes, formatDrawingProgress, formatElapsed, formatJobLabel } from "./s3Status.js";
+import { capacityIssue, capacityMessage, showCleanup, uploadCapacityIssue } from "./s3Cleanup.js";
 
 const el = (id) => document.getElementById(id);
 const state = {
@@ -13,6 +15,7 @@ const state = {
   connecting: false,
   device: null,
   jobs: [],
+  library: null,
   controlling: false,
   polling: false,
   flasherReady: false,
@@ -36,7 +39,7 @@ async function request(url, body) {
     body: JSON.stringify(body),
   });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload.error || "操作失败，请重试。");
+  if (!response.ok) throw Object.assign(new Error(payload.error || "操作失败，请重试。"), { code: payload.code });
   return payload;
 }
 
@@ -79,9 +82,26 @@ function render() {
     };
     el("drawing-status").textContent = phases[device.state] ?? "待机";
     el("usb-status").textContent = device.usb ? "USB 已连接 Switch 2" : "等待连接 Switch 2 的 USB / OTG";
-    el("drawing-count").textContent = device.total ? `${device.completed} / ${device.total}` : "";
+    el("drawing-count").textContent = formatDrawingProgress(device.completed, device.total);
     el("drawing-progress").max = device.total || 1;
     el("drawing-progress").value = device.completed || 0;
+    const hasTiming = typeof device.elapsedMs === "number" && Boolean(device.drawingName);
+    el("drawing-metrics").hidden = !hasTiming;
+    if (hasTiming) {
+      el("drawing-job").textContent = `${isIdle() ? "上次绘画" : "当前绘画"} · ${device.drawingName}`;
+      el("drawing-elapsed").textContent = `绘制用时 ${formatElapsed(device.elapsedMs)}`;
+    }
+    const storage = state.library?.storage;
+    el("storage-details").hidden = !storage;
+    el("cleanup").hidden = !state.jobs.length;
+    el("cleanup").disabled = state.controlling || !isIdle();
+    if (storage) {
+      const { totalBytes, usedBytes, freeBytes } = storage;
+      el("storage-progress").max = totalBytes || 1;
+      el("storage-progress").value = usedBytes;
+      el("storage-free").textContent = `剩余 ${formatBytes(freeBytes)}`;
+      el("storage-usage").textContent = `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)} · ${state.jobs.length} / ${state.library.maxJobs} 张`;
+    }
     const speedSupported = drawingSpeeds.has(device.drawingSpeed);
     const canvasSpeed = device.speedScope === "canvas";
     const speedSelect = el("drawing-speed");
@@ -143,6 +163,7 @@ function clearConnection() {
   state.session = null;
   state.device = null;
   state.jobs = [];
+  state.library = null;
   note(deviceNote, "");
   render();
 }
@@ -155,7 +176,7 @@ async function deviceRequest(session, action, params) {
 function renderJobs() {
   const select = el("jobs");
   select.replaceChildren(new Option(state.jobs.length ? "选择图纸" : "没有图纸", ""));
-  for (const name of state.jobs) select.add(new Option(name, name));
+  for (const job of state.jobs) select.add(new Option(formatJobLabel(job), job.name));
   select.value = state.device?.selected || "";
   if (select.selectedIndex < 0) select.selectedIndex = 0;
 }
@@ -166,10 +187,15 @@ async function refreshDevice(session, includeJobs = false) {
   const oldSpeed = drawingSpeed();
   const selectionChanged = device.selected !== state.device?.selected;
   state.device = device;
-  if (includeJobs || (device.selected && !state.jobs.includes(device.selected))) {
-    const jobs = await deviceRequest(session, "jobs");
+  const hasLibrary = Number.isSafeInteger(device.libraryRevision);
+  const libraryChanged = hasLibrary && device.libraryRevision !== state.library?.revision;
+  if (includeJobs || libraryChanged || (device.selected && !state.jobs.some((job) => job.name === device.selected))) {
+    const reply = await deviceRequest(session, hasLibrary ? "library" : "jobs");
     if (state.session !== session) return;
-    state.jobs = Array.isArray(jobs) ? jobs : [];
+    state.library = hasLibrary ? reply : null;
+    state.jobs = hasLibrary
+      ? (Array.isArray(reply?.jobs) ? reply.jobs : [])
+      : (Array.isArray(reply) ? reply.map((name) => ({ name })) : []);
     renderJobs();
   } else if (selectionChanged) renderJobs();
   render();
@@ -397,27 +423,84 @@ el("download").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
+async function sendDrawing(session, pending) {
+  note(drawingNote, "正在通过 Wi-Fi 上传…");
+  const saved = await request("/api/offline/upload", {
+    ...session, name: pending.name, script: pending.script,
+  });
+  note(drawingNote, `已保存 ${saved.name}。可以在左侧开始绘制，或短按 S3 的 BOOT 键。`);
+  await refreshAfterStorageChange(session);
+}
+
+async function refreshAfterStorageChange(session) {
+  if (session !== state.session) return;
+  try { await refreshDevice(session, true); } catch (error) { note(deviceNote, error.message, true); }
+}
+
+function openCleanup(session, pending, issue) {
+  const options = pending ? { pendingSize: pending.sizeBytes, issue } : undefined;
+  showCleanup(() => session === state.session ? state.jobs : [], async (names) => {
+    if (session !== state.session || state.controlling || !isIdle()) {
+      throw new Error("请连接原来的 S3，并停止当前绘画后再试。");
+    }
+    state.controlling = true;
+    render();
+    let deleted = 0;
+    try {
+      for (const name of names) {
+        await deviceRequest(session, "delete", { name });
+        state.jobs = state.jobs.filter((job) => job.name !== name);
+        deleted += 1;
+      }
+      if (pending) await sendDrawing(session, pending);
+      else {
+        await refreshAfterStorageChange(session);
+        note(deviceNote, `已删除 ${deleted} 张图纸。`);
+      }
+    } catch (error) {
+      await refreshAfterStorageChange(session);
+      const capacity = uploadCapacityIssue(error);
+      const detail = capacity ? `${capacityMessage(capacity)} 请再勾选要清理的图纸。` : error.message;
+      if (pending) note(drawingNote, detail, true);
+      throw Object.assign(new Error(deleted ? `已删除 ${deleted} 张。 ${detail}` : detail), { code: capacity });
+    } finally {
+      state.controlling = false;
+      renderJobs();
+      render();
+    }
+  }, options);
+}
+
 async function upload(script, title) {
   const session = state.session;
   if (!session || state.controlling || !isIdle()) return;
+  const pending = { name: scriptName(title), script, sizeBytes: new TextEncoder().encode(script).length };
+  if (pending.sizeBytes > 2 * 1024 * 1024) return note(drawingNote, "每张图纸最多 2 MiB。", true);
+  const issue = capacityIssue(state.library, pending.name, pending.sizeBytes);
+  if (issue) {
+    note(drawingNote, capacityMessage(issue), true);
+    openCleanup(session, pending, issue);
+    return;
+  }
   state.controlling = true;
-  note(drawingNote, "正在通过 Wi-Fi 上传…");
   render();
   try {
-    const saved = await request("/api/offline/upload", {
-      ...session, name: scriptName(title), script,
-    });
-    note(drawingNote, `已保存 ${saved.name}。可以在左侧开始绘制，或短按 S3 的 BOOT 键。`);
-    if (session === state.session) {
-      try { await refreshDevice(session, true); } catch (error) { note(deviceNote, error.message, true); }
-    }
+    await sendDrawing(session, pending);
   } catch (error) {
-    note(drawingNote, error.message, true);
+    const capacity = uploadCapacityIssue(error);
+    note(drawingNote, capacity ? capacityMessage(capacity) : error.message, true);
+    if (capacity && session === state.session) {
+      await refreshAfterStorageChange(session);
+      openCleanup(session, pending, capacity);
+    }
   } finally {
     state.controlling = false;
     render();
   }
 }
+el("cleanup").onclick = () => {
+  if (state.session && isIdle()) openCleanup(state.session);
+};
 el("upload").onclick = () => { if (state.plan) void upload(currentScript(), state.imageName); };
 el("pasted").oninput = render;
 el("paste-form").onsubmit = (event) => {

@@ -54,6 +54,10 @@
               <span id="drawing-count"></span>
             </div>
             <progress id="drawing-progress" max="1" value="0" aria-label="绘画进度"></progress>
+            <div class="drawing-metrics" id="drawing-metrics" hidden>
+              <small id="drawing-job"></small>
+              <small id="drawing-elapsed"></small>
+            </div>
             <label class="field" id="speed-field" for="drawing-speed" hidden>USB 绘画速度
               <select id="drawing-speed">
                 <option value="script">跟随图纸（默认）</option>
@@ -65,6 +69,12 @@
             <label class="field" for="jobs">板内图纸
               <select id="jobs"><option value="">没有图纸</option></select>
             </label>
+            <div class="storage-details" id="storage-details" hidden>
+              <div class="device-status"><strong>板内空间</strong><span id="storage-free"></span></div>
+              <progress id="storage-progress" max="1" value="0" aria-label="板内空间使用量"></progress>
+              <small id="storage-usage"></small>
+            </div>
+            <button id="cleanup" type="button" hidden>清理图纸</button>
             <div class="group actions">
               <button class="primary" data-action="start" type="button">开始</button>
               <button data-action="pause" type="button">暂停</button>
