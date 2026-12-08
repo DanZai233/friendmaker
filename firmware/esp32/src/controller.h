@@ -50,7 +50,6 @@ class SwitchController {
   void waitUntilReady() const;
   uint16_t canvasPressMs() const;
   uint16_t canvasReleaseMs() const;
-  bool pressPaletteDirection(ControllerButton button);
 };
 
 bool validDragDirections(const char *directions);

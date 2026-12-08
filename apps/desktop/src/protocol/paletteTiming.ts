@@ -30,7 +30,6 @@ interface HsvColor {
 interface PaletteTimingOptions {
   includeTimeoutMargin?: boolean;
   basicPaletteState?: BasicPaletteTimingState;
-  paletteDirectionMs?: number;
 }
 
 export interface BasicPaletteTimingState {
@@ -141,18 +140,15 @@ export function updateBasicPaletteTimingState(
   state.slotCols[normalizedSlot] = clampBasicColorCol(targetCol);
 }
 
-export function estimatePaletteSlotSelectionDurationMs(
-  slotIndex: number, options: PaletteTimingOptions = {},
-): number {
+export function estimatePaletteSlotSelectionDurationMs(slotIndex: number): number {
   const normalizedSlot = clampPaletteSlotIndex(slotIndex);
   const menuPressMs = COLOR_PALETTE_MENU_PRESS_DURATION_MS + COLOR_PALETTE_MENU_INPUT_DELAY_MS;
-  const directionMs = options.paletteDirectionMs ?? menuPressMs;
 
   return (
     menuPressMs +
     COLOR_PALETTE_MENU_OPEN_SETTLE_MS +
-    COLOR_PALETTE_RESET_TO_BOTTOM_STEPS * directionMs +
-    (COLOR_PALETTE_SLOT_COUNT - 1 - normalizedSlot) * directionMs
+    COLOR_PALETTE_RESET_TO_BOTTOM_STEPS * menuPressMs +
+    (COLOR_PALETTE_SLOT_COUNT - 1 - normalizedSlot) * menuPressMs
   );
 }
 
@@ -164,7 +160,7 @@ export function estimateColorSelectDurationMs(
   const menuPressMs = COLOR_PALETTE_MENU_PRESS_DURATION_MS + COLOR_PALETTE_MENU_INPUT_DELAY_MS;
 
   return (
-    estimatePaletteSlotSelectionDurationMs(slotIndex, options) +
+    estimatePaletteSlotSelectionDurationMs(slotIndex) +
     2 * menuPressMs +
     timing.inputDelayMs +
     timeoutMargin(options)
@@ -189,7 +185,7 @@ export function estimatePaletteConfigDurationMs(
   const menuPressMs = COLOR_PALETTE_MENU_PRESS_DURATION_MS + COLOR_PALETTE_MENU_INPUT_DELAY_MS;
 
   return (
-    estimatePaletteSlotSelectionDurationMs(normalizedSlot, options) +
+    estimatePaletteSlotSelectionDurationMs(normalizedSlot) +
     menuPressMs +
     COLOR_PALETTE_EDITOR_OPEN_SETTLE_MS +
     menuPressMs +
@@ -220,7 +216,6 @@ export function estimateBasicPaletteConfigDurationMs(
   const normalizedTargetRow = clampBasicColorRow(targetRow);
   const normalizedTargetCol = clampBasicColorCol(targetCol);
   const menuPressMs = COLOR_PALETTE_MENU_PRESS_DURATION_MS + COLOR_PALETTE_MENU_INPUT_DELAY_MS;
-  const directionMs = options.paletteDirectionMs ?? menuPressMs;
   const currentRows = options.basicPaletteState?.slotRows ?? BASIC_COLOR_INITIAL_SLOT_ROWS;
   const currentCols = options.basicPaletteState?.slotCols ?? BASIC_COLOR_INITIAL_SLOT_COLS;
   const currentRow = clampBasicColorRow(currentRows[normalizedSlot] ?? BASIC_COLOR_INITIAL_SLOT_ROWS[normalizedSlot] ?? 0);
@@ -229,12 +224,12 @@ export function estimateBasicPaletteConfigDurationMs(
     Math.abs(normalizedTargetRow - currentRow) + Math.abs(normalizedTargetCol - currentCol);
 
   return (
-    estimatePaletteSlotSelectionDurationMs(normalizedSlot, options) +
+    estimatePaletteSlotSelectionDurationMs(normalizedSlot) +
     menuPressMs +
     COLOR_PALETTE_EDITOR_OPEN_SETTLE_MS +
     menuPressMs +
     BASIC_COLOR_TAB_SETTLE_MS +
-    gridMoveSteps * directionMs + menuPressMs +
+    (gridMoveSteps + 1) * menuPressMs +
     timing.inputDelayMs +
     timeoutMargin(options)
   );

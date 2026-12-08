@@ -71,7 +71,7 @@ test("continuous strokes turn inside connected areas and replay the same colors 
   }
 });
 
-test("S3 speed changes preserve drawing commands and setup timing while shortening the drawing playback", () => {
+test("S3 speed changes preserve setup and palette timing while shortening the drawing playback", () => {
   const options = { mode: "official", colors: 8, brushSize: 3, removeBackground: false, continuousStroke: true } as const;
   const stable = generateDrawing(sample(), options);
   const fast = generateDrawing(sample(), { ...options, drawingSpeed: "fast" });
@@ -80,6 +80,12 @@ test("S3 speed changes preserve drawing commands and setup timing while shorteni
   assert.equal(turbo.script, stable.script);
   assert.deepEqual(fast.playback.durations.slice(0, stable.playback.brushSetupEnd),
     stable.playback.durations.slice(0, stable.playback.brushSetupEnd));
+  for (const [index, command] of stable.scriptLines.entries()) {
+    if (/^(?:BC |C |BTN |W )/u.test(command)) {
+      assert.equal(fast.playback.durations[index], stable.playback.durations[index], command);
+      assert.equal(turbo.playback.durations[index], stable.playback.durations[index], command);
+    }
+  }
   assert.ok(fast.estimatedRuntimeMs < stable.estimatedRuntimeMs);
   assert.ok(turbo.estimatedRuntimeMs < fast.estimatedRuntimeMs);
   const dragIndex = stable.scriptLines.findIndex((line) => line.startsWith("DRAG "));
@@ -88,6 +94,15 @@ test("S3 speed changes preserve drawing commands and setup timing while shorteni
   assert.equal(stable.playback.durations[dragIndex], pulses * 110);
   assert.equal(fast.playback.durations[dragIndex], pulses * 70);
   assert.equal(turbo.playback.durations[dragIndex], pulses * 50);
+});
+
+test("S3 fast drawing leaves custom palette setup timing intact", () => {
+  const options = { mode: "palette", colors: 8, brushSize: 3, removeBackground: false } as const;
+  const stable = generateDrawing(sample(), options);
+  const turbo = generateDrawing(sample(), { ...options, drawingSpeed: "turbo" });
+  const indexes = stable.scriptLines.flatMap((command, index) => command.startsWith("PC ") ? [index] : []);
+  assert.ok(indexes.length);
+  for (const index of indexes) assert.equal(turbo.playback.durations[index], stable.playback.durations[index]);
 });
 
 test("low color counts merge similar fills while preserving small areas of contrasting color", () => {

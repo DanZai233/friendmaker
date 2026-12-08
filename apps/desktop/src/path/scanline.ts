@@ -1137,7 +1137,6 @@ export function getCommandDurationsMs(
   };
   const basicPaletteState = createBasicPaletteTimingState();
   const preset = drawingSpeed === "script" ? undefined : S3_SPEED_TIMING[drawingSpeed];
-  const paletteTiming = preset ? { paletteDirectionMs: preset.paletteDirectionMs } : {};
   let drawingStarted = false;
 
   return commands.map((command) => {
@@ -1175,7 +1174,7 @@ export function getCommandDurationsMs(
       case "drag":
         return (command.directions.length + 1) * canvasPulseMs;
       case "color":
-        return estimateColorSelectDurationMs(command.index, timing, paletteTiming);
+        return estimateColorSelectDurationMs(command.index, timing);
       case "paletteConfig":
         {
           const hex = command.colorHex.replace(/^#/u, "");
@@ -1183,7 +1182,7 @@ export function getCommandDurationsMs(
           const green = Number.parseInt(hex.slice(2, 4), 16);
           const blue = Number.parseInt(hex.slice(4, 6), 16);
 
-          return estimatePaletteConfigDurationMs(command.slot, red, green, blue, timing, paletteTiming);
+          return estimatePaletteConfigDurationMs(command.slot, red, green, blue, timing);
         }
       case "basicPaletteConfig":
         {
@@ -1192,7 +1191,7 @@ export function getCommandDurationsMs(
             command.row,
             command.col,
             timing,
-            { ...paletteTiming, basicPaletteState },
+            { basicPaletteState },
           );
           updateBasicPaletteTimingState(
             basicPaletteState,

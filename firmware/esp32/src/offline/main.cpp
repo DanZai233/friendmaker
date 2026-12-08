@@ -134,6 +134,7 @@ void status() {
       ",\"storage\":" + (storageReady ? "true" : "false") +
       ",\"keepHotspot\":" + (keepHotspot ? "true" : "false") +
       ",\"drawingSpeed\":" + jsonString(drawingSpeedName(drawingSpeed)) +
+      ",\"speedScope\":\"canvas\"" +
       ",\"hostname\":" + jsonString(mdnsHostname + ".local") +
       ",\"selected\":" + jsonString(selected) +
       ",\"ip\":" + jsonString(connected ? WiFi.localIP().toString() : "") + "}";

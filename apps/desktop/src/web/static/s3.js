@@ -83,10 +83,15 @@ function render() {
     el("drawing-progress").max = device.total || 1;
     el("drawing-progress").value = device.completed || 0;
     const speedSupported = drawingSpeeds.has(device.drawingSpeed);
+    const canvasSpeed = device.speedScope === "canvas";
+    const speedSelect = el("drawing-speed");
     el("speed-field").hidden = false;
-    el("speed-note").hidden = speedSupported;
-    el("drawing-speed").value = drawingSpeed();
-    el("drawing-speed").disabled = !speedSupported || state.controlling || !isIdle();
+    el("speed-note").textContent = canvasSpeed ? "速度档位用于画布操作。换色使用原时序。"
+      : speedSupported ? "旧固件的快档也会加快换色。更新后可使用画布专用快档。"
+      : "更新 S3 固件后可调整速度。";
+    speedSelect.value = drawingSpeed();
+    speedSelect.disabled = !speedSupported || state.controlling || !isIdle();
+    for (const option of speedSelect.options) option.disabled = !canvasSpeed && option.value !== "script";
     el("control-link").href = `http://${state.session.address}/`;
     el("gamepad-link").href = `http://${state.session.address}:81/gamepad`;
     const allowed = {

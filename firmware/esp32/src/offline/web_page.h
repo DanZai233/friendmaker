@@ -67,6 +67,7 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
         <option value="turbo">极速试验 · 30 / 20 ms</option>
       </select>
     </label>
+    <p class="small">速度档位用于画布操作。换色使用原时序。</p>
     <p class="small">请先在 Switch 2 打开绘画画布，将光标置于图纸要求的起点。BOOT 短按开始、暂停或继续，长按 3 秒停止。</p>
   </section>
   <section>

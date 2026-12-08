@@ -320,8 +320,9 @@ test("controller firmware routes palette menu navigation through reliable input"
   );
   assert.match(
     controllerSource,
-    /pressPaletteDirection[\s\S]*DrawingSpeed::Fast: return transport_\.pressButtonReliable\(button, 55, 55\)/u,
+    /pressPaletteMenuButton\(transport_, verticalButton\)[\s\S]*pressPaletteMenuButton\(transport_, horizontalButton\)/u,
   );
+  assert.doesNotMatch(controllerSource, /pressPaletteDirection/u);
 });
 
 test("controller firmware logs and auto-accepts bluetooth pairing prompts", async () => {

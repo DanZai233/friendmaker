@@ -132,15 +132,6 @@ uint16_t SwitchController::canvasReleaseMs() const {
   return inputDelayMs_;
 }
 
-bool SwitchController::pressPaletteDirection(ControllerButton button) {
-  switch (drawingSpeed_) {
-    case DrawingSpeed::Fast: return transport_.pressButtonReliable(button, 55, 55);
-    case DrawingSpeed::Turbo: return transport_.pressButtonReliable(button, 40, 40);
-    case DrawingSpeed::Script: return pressPaletteMenuButton(transport_, button);
-  }
-  return pressPaletteMenuButton(transport_, button);
-}
-
 void SwitchController::waitUntilReady() const {
   while (paused_) {
     delay(10);
@@ -301,13 +292,13 @@ bool SwitchController::selectColor(int index) {
   delay(COLOR_PALETTE_MENU_OPEN_SETTLE_MS);
 
   for (int step = 0; step < COLOR_PALETTE_RESET_TO_BOTTOM_STEPS; step += 1) {
-    if (!pressPaletteDirection(ControllerButton::DpadDown)) {
+    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadDown)) {
       return false;
     }
   }
 
   for (int step = 0; step < (COLOR_PALETTE_SLOT_COUNT - 1 - slotIndex); step += 1) {
-    if (!pressPaletteDirection(ControllerButton::DpadUp)) {
+    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadUp)) {
       return false;
     }
   }
@@ -340,13 +331,13 @@ bool SwitchController::configurePaletteSlot(int index, uint8_t red, uint8_t gree
   delay(COLOR_PALETTE_MENU_OPEN_SETTLE_MS);
 
   for (int step = 0; step < COLOR_PALETTE_RESET_TO_BOTTOM_STEPS; step += 1) {
-    if (!pressPaletteDirection(ControllerButton::DpadDown)) {
+    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadDown)) {
       return false;
     }
   }
 
   for (int step = 0; step < (COLOR_PALETTE_SLOT_COUNT - 1 - slotIndex); step += 1) {
-    if (!pressPaletteDirection(ControllerButton::DpadUp)) {
+    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadUp)) {
       return false;
     }
   }
@@ -427,13 +418,13 @@ bool SwitchController::configureBasicPaletteSlot(int index, uint8_t row, uint8_t
   delay(COLOR_PALETTE_MENU_OPEN_SETTLE_MS);
 
   for (int step = 0; step < COLOR_PALETTE_RESET_TO_BOTTOM_STEPS; step += 1) {
-    if (!pressPaletteDirection(ControllerButton::DpadDown)) {
+    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadDown)) {
       return false;
     }
   }
 
   for (int step = 0; step < (COLOR_PALETTE_SLOT_COUNT - 1 - slotIndex); step += 1) {
-    if (!pressPaletteDirection(ControllerButton::DpadUp)) {
+    if (!pressPaletteMenuButton(transport_, ControllerButton::DpadUp)) {
       return false;
     }
   }
@@ -456,13 +447,13 @@ bool SwitchController::configureBasicPaletteSlot(int index, uint8_t row, uint8_t
   const ControllerButton horizontalButton = colDelta < 0 ? ControllerButton::DpadLeft : ControllerButton::DpadRight;
 
   for (int step = 0; step < abs(rowDelta); step += 1) {
-    if (!pressPaletteDirection(verticalButton)) {
+    if (!pressPaletteMenuButton(transport_, verticalButton)) {
       return false;
     }
   }
 
   for (int step = 0; step < abs(colDelta); step += 1) {
-    if (!pressPaletteDirection(horizontalButton)) {
+    if (!pressPaletteMenuButton(transport_, horizontalButton)) {
       return false;
     }
   }
