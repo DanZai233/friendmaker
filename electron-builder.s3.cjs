@@ -9,6 +9,10 @@ module.exports = {
   extraMetadata: { productName: "Friend Maker S3" },
   mac: {
     ...build.mac,
+    extendInfo: {
+      NSLocalNetworkUsageDescription: "Find ESP32-S3 drawing devices and upload drawings over your local network.",
+      NSBonjourServices: ["_friendmaker-s3._tcp"],
+    },
     identity: "-",
     forceCodeSigning: false,
     hardenedRuntime: false,

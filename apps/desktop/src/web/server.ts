@@ -1,4 +1,3 @@
-import { isIPv4 } from "node:net";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -37,6 +36,7 @@ import {
 } from "../serial/sender.js";
 import { SimulatedAckSender } from "../simulator/sender.js";
 import type { ResumePlan, SenderControls } from "../types.js";
+import { discoverOfflineDevices, isPrivateDeviceAddress } from "./offlineDiscovery.js";
 import {
   RecoverySessionStore,
   applyRecoveryProgress,
@@ -2259,13 +2259,6 @@ async function handleSimulate(request: IncomingMessage, response: ServerResponse
   }
 }
 
-function isPrivateDeviceAddress(value: unknown): value is string {
-  if (typeof value !== "string" || !isIPv4(value)) return false;
-  const [first, second = 0] = value.split(".").map(Number);
-  return first === 10 || (first === 172 && second >= 16 && second <= 31) ||
-    (first === 192 && second === 168);
-}
-
 async function handleOfflineUpload(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const maxScriptBytes = 2 * 1024 * 1024;
   const body = (await readJsonBody(request, maxScriptBytes * 2 + 4096)) as {
@@ -2389,6 +2382,16 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
 
     if (request.method === "GET" && url.pathname === "/api/windows-serial-drivers/install/status") {
       handleWindowsSerialDriverInstallStatus(response);
+      return;
+    }
+
+    if (request.method === "POST" && url.pathname === "/api/offline/discover") {
+      try {
+        const devices = await discoverOfflineDevices();
+        json(response, 200, { devices });
+      } catch {
+        throw new HttpError(503, "Device discovery is unavailable. Check local network access.");
+      }
       return;
     }
 

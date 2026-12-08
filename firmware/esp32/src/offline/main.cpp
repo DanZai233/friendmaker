@@ -1,13 +1,16 @@
 #include <Arduino.h>
+#include <ESPmDNS.h>
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_system.h>
+#include <esp_mac.h>
 #include <mutex>
 
 #include "drawing_bundle.h"
 #include "gamepad_web.h"
+#include "hotspot_dns.h"
 #include "runner.h"
 #include "script.h"
 #include "web_page.h"
@@ -19,8 +22,11 @@ constexpr uint32_t kWifiTimeoutMs = 15000;
 constexpr char kJobDirectory[] = "/jobs";
 constexpr char kIncomingFile[] = "/incoming.txt";
 constexpr char kKeyHeader[] = "X-FriendMaker-Key";
+constexpr char kHotspotName[] = "Nitendon S3";
+constexpr char kMdnsService[] = "friendmaker-s3";
 
 WebServer server(80);
+HotspotDns hotspotDns;
 Preferences preferences;
 String accessKey;
 String selected;
@@ -29,12 +35,14 @@ bool bootTaskReady = false;
 bool storageReady = false;
 bool preferencesReady = false;
 bool hotspot = false;
+bool keepHotspot = false;
 bool hotspotKeyChanged = false;
 uint32_t hotspotKeyChangedAt = 0;
 bool connected = false;
 bool connecting = false;
 uint32_t wifiChangedAt;
-String hotspotName;
+String deviceName;
+String mdnsHostname;
 
 File incoming;
 String incomingName;
@@ -117,6 +125,8 @@ void status() {
       ",\"completed\":" + state.completed + ",\"total\":" + state.total +
       ",\"usb\":" + (Runner::online() ? "true" : "false") +
       ",\"storage\":" + (storageReady ? "true" : "false") +
+      ",\"keepHotspot\":" + (keepHotspot ? "true" : "false") +
+      ",\"hostname\":" + jsonString(mdnsHostname + ".local") +
       ",\"selected\":" + jsonString(selected) +
       ",\"ip\":" + jsonString(connected ? WiFi.localIP().toString() : "") + "}";
   json(200, body);
@@ -256,9 +266,65 @@ void handleControl() {
 void startHotspot() {
   if (hotspot || accessKey.isEmpty()) return;
   WiFi.mode(WIFI_AP_STA);
-  hotspot = WiFi.softAP(hotspotName.c_str(), accessKey.c_str());
-  if (hotspot) Serial.printf("Setup hotspot: %s  Address: http://%s\n",
-                            hotspotName.c_str(), WiFi.softAPIP().toString().c_str());
+  hotspot = WiFi.softAP(kHotspotName, accessKey.c_str());
+  if (hotspot) {
+    const IPAddress address = WiFi.softAPIP();
+    if (!hotspotDns.begin(address)) Serial.println("Friend Maker: hotspot DNS unavailable.");
+    Serial.printf("Setup hotspot: %s  Address: http://%s\n", kHotspotName, address.toString().c_str());
+  }
+}
+
+void stopHotspot() {
+  hotspotDns.stop();
+  WiFi.softAPdisconnect(true);
+  hotspot = false;
+}
+
+bool isHotspotRequest() {
+  return hotspot && server.client().localIP() == WiFi.softAPIP();
+}
+
+void portalRedirect() {
+  server.sendHeader("Location", String("http://") + WiFi.softAPIP().toString() + "/");
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(302, "text/plain", "Open the S3 control panel");
+}
+
+void serveHome() {
+  if (isHotspotRequest()) {
+    const String address = WiFi.softAPIP().toString();
+    const String host = server.hostHeader();
+    if (!host.isEmpty() && host != address && host != address + ":80" && host != mdnsHostname + ".local") {
+      portalRedirect();
+      return;
+    }
+  }
+  server.sendHeader("Cache-Control", "no-store");
+  server.send_P(200, "text/html; charset=utf-8", kWebPage);
+}
+
+void handleHotspot() {
+  if (!checkAccess()) return;
+  const String value = server.arg("keep");
+  if (value != "1" && value != "0") return error(400, "Invalid hotspot preference.");
+  const bool keep = value == "1";
+  if (!preferencesReady || preferences.putBool("keep-ap", keep) == 0) {
+    return error(500, "Could not save the hotspot preference.");
+  }
+  keepHotspot = keep;
+  json(200, "{\"ok\":true}");
+}
+
+void advertiseDevice() {
+  if (!MDNS.begin(mdnsHostname)) {
+    Serial.println("Friend Maker: local discovery unavailable.");
+    return;
+  }
+  MDNS.setInstanceName(deviceName);
+  MDNS.addService(kMdnsService, "tcp", 80);
+  MDNS.addServiceTxt(kMdnsService, "tcp", "model", "friendmaker-s3");
+  MDNS.addServiceTxt(kMdnsService, "tcp", "api", "1");
+  Serial.printf("Friend Maker discovery: %s.local\n", mdnsHostname.c_str());
 }
 
 void connectWifi(const String &ssid, const String &password) {
@@ -294,7 +360,7 @@ void handleDeviceKey() {
     return error(500, "Could not save the device key.");
   }
 
-  const bool reconnect = hotspot && server.client().localIP() == WiFi.softAPIP();
+  const bool reconnect = isHotspotRequest();
   accessKey = key;
   GamepadWeb::updateKey(key);
   json(200, reconnect ? "{\"ok\":true,\"reconnect\":true}" : "{\"ok\":true,\"reconnect\":false}");
@@ -316,15 +382,14 @@ void serviceWifi() {
   }
   if (hotspotKeyChanged && millis() - hotspotKeyChangedAt > 500) {
     hotspotKeyChanged = false;
-    WiFi.softAPdisconnect(true);
-    hotspot = false;
-    if (!connected) startHotspot();
+    if (hotspot) stopHotspot();
   }
-  if (!connected && (!connecting || millis() - wifiChangedAt > kWifiTimeoutMs)) startHotspot();
-  if (connected && hotspot && millis() - wifiChangedAt > 15000) {
-    WiFi.softAPdisconnect(true);
-    hotspot = false;
+  if (keepHotspot || (!connected && (!connecting || millis() - wifiChangedAt > kWifiTimeoutMs))) {
+    startHotspot();
+  } else if (connected && hotspot && millis() - wifiChangedAt > 15000) {
+    stopHotspot();
   }
+  if (hotspot) hotspotDns.poll();
 }
 
 void serviceBootKey() {
@@ -384,12 +449,13 @@ void setup() {
     accessKey = key;
     if (preferencesReady) preferences.putString("key", accessKey);
   }
-  String hotspotId = preferences.getString("ap-id");
-  if (hotspotId.length() != 4) {
-    hotspotId = accessKey.substring(accessKey.length() - 4);
-    if (preferencesReady) preferences.putString("ap-id", hotspotId);
-  }
-  hotspotName = String("FriendMaker-") + hotspotId;
+  keepHotspot = preferences.getBool("keep-ap", false);
+  uint8_t mac[6] = {};
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);
+  char deviceId[7];
+  snprintf(deviceId, sizeof(deviceId), "%02x%02x%02x", mac[3], mac[4], mac[5]);
+  mdnsHostname = String("nitendon-s3-") + deviceId;
+  deviceName = String(kHotspotName) + " " + deviceId;
   Serial.printf("Friend Maker S3 offline. Device key and hotspot password: %s\n", accessKey.c_str());
 
   WiFi.persistent(false);
@@ -397,14 +463,12 @@ void setup() {
   WiFi.setAutoReconnect(true);
   const String ssid = preferences.getString("ssid");
   if (!ssid.isEmpty()) connectWifi(ssid, preferences.getString("pass"));
-  else startHotspot();
+  if (ssid.isEmpty() || keepHotspot) startHotspot();
+  advertiseDevice();
 
   const char *headers[] = {kKeyHeader};
   server.collectHeaders(headers, 1);
-  server.on("/", HTTP_GET, []() {
-    server.sendHeader("Cache-Control", "no-store");
-    server.send_P(200, "text/html; charset=utf-8", kWebPage);
-  });
+  server.on("/", HTTP_GET, serveHome);
   server.on("/drawing.js", HTTP_GET, []() {
     server.sendHeader("Cache-Control", "no-store");
     server.send_P(200, "text/javascript; charset=utf-8", kS3DrawingScript, sizeof(kS3DrawingScript) - 1);
@@ -421,6 +485,14 @@ void setup() {
   server.on("/api/test", HTTP_POST, handleControl);
   server.on("/api/wifi", HTTP_POST, handleWifi);
   server.on("/api/key", HTTP_POST, handleDeviceKey);
+  server.on("/api/hotspot", HTTP_POST, handleHotspot);
+  server.onNotFound([]() {
+    if (server.method() == HTTP_GET && isHotspotRequest() && !server.uri().startsWith("/api/")) {
+      portalRedirect();
+    } else {
+      error(404, "Page not found.");
+    }
+  });
   server.begin();
   GamepadWeb::begin(accessKey);
   bootTaskReady = xTaskCreate(bootTask, "boot_button", 3072, nullptr, 2, nullptr) == pdPASS;

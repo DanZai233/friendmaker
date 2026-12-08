@@ -138,6 +138,10 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
   <details>
     <summary>Wi-Fi 设置</summary>
     <p id="network" class="small"></p>
+    <p id="network-host" class="small"></p>
+    <label class="row" for="keep-hotspot">
+      <input id="keep-hotspot" type="checkbox"> 家里有 Wi-Fi 时也开启 Nitendon S3 热点
+    </label>
     <form id="wifi" class="row">
       <input name="ssid" required maxlength="32" placeholder="2.4 GHz Wi-Fi 名称" aria-label="Wi-Fi 名称">
       <input name="password" type="password" maxlength="63" placeholder="Wi-Fi 密码" aria-label="Wi-Fi 密码" autocomplete="new-password">
@@ -196,7 +200,10 @@ function render(status) {
   el("progress").value = status.completed || 0;
   el("count").textContent = (status.total ? status.completed + " / " + status.total + " 条指令  " : "") +
     (errors[status.message] || status.message);
-  el("network").textContent = status.ip ? "局域网地址 http://" + status.ip : "当前使用配网热点";
+  el("network").textContent = status.ip ? "局域网地址 http://" + status.ip : "热点地址 http://192.168.4.1";
+  el("network-host").textContent = status.hostname ? "本地设备名称 " + status.hostname : "";
+  el("keep-hotspot").checked = status.keepHotspot === true;
+  el("keep-hotspot").disabled = working;
   const busy = ["running","paused","stopping","testing"].includes(status.state);
   el("start").disabled = working || busy || !status.usb || !status.selected;
   el("pause").disabled = working || status.state !== "running";
@@ -384,6 +391,11 @@ el("upload").onsubmit = (event) => {
   event.preventDefault();
   const file = el("file").files[0];
   if (file) saveToBoard(file, "file-note", file.name);
+};
+el("keep-hotspot").onchange = (event) => {
+  const keep = event.target.checked;
+  act("hotspot", {keep:keep ? "1" : "0"}, false,
+    keep ? "已设置为保持 Nitendon S3 热点开启。" : "已设置为仅在离线时开启热点。");
 };
 el("wifi").onsubmit = (event) => {
   event.preventDefault();

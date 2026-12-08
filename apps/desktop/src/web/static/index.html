@@ -577,6 +577,13 @@
 
             <details class="studio-offline">
               <summary>ESP32-S3 无线离线绘画</summary>
+              <div class="action-row slim offline-device-discovery">
+                <select id="offline-device" aria-label="局域网设备" disabled>
+                  <option value="">选择局域网设备</option>
+                </select>
+                <button id="offline-discover" type="button" class="ghost">重新搜索</button>
+              </div>
+              <p id="offline-discovery-status" role="status"></p>
               <form id="offline-upload-form" class="action-row slim">
                 <input id="offline-address" placeholder="ESP32-S3 IP 地址" aria-label="ESP32-S3 IP 地址" inputmode="decimal" required />
                 <input id="offline-key" type="password" placeholder="设备密钥" aria-label="设备密钥" autocomplete="off" minlength="8" maxlength="32" pattern="[A-Za-z0-9_\-]{8,32}" required />

@@ -1541,14 +1541,20 @@ input[type="range"] {
   color: var(--text);
 }
 
-.studio-offline form {
+.studio-offline form,
+.offline-device-discovery {
+  margin-top: 6px;
   flex-wrap: wrap;
 }
 
-.studio-offline input {
+.studio-offline input,
+.offline-device-discovery select {
   min-width: 0;
-  width: 10.5rem;
   max-width: 100%;
+}
+
+.studio-offline input {
+  width: 10.5rem;
 }
 
 .studio-offline p {

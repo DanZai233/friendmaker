@@ -1896,11 +1896,64 @@ els.downloadButton.addEventListener("click", () => {
   appendLog(els.studioLogOutput, "脚本文件已下载。");
 });
 
+const offlinePanel = document.querySelector(".studio-offline");
+const offlineDevice = document.getElementById("offline-device");
+const offlineAddress = document.getElementById("offline-address");
+const offlineDiscover = document.getElementById("offline-discover");
+const offlineDiscoveryStatus = document.getElementById("offline-discovery-status");
+
+async function searchOfflineDevices() {
+  if (offlineDiscover.disabled) return;
+  offlineDiscover.disabled = true;
+  offlineDiscoveryStatus.textContent = translateUiText("正在搜索局域网里的 S3…");
+  offlineDevice.options.length = 1;
+  offlineDevice.disabled = true;
+
+  try {
+    const response = await fetch("/api/offline/discover", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    if (!response.ok) throw new Error("Search failed");
+    const { devices } = await response.json();
+    for (const { name, address } of devices) {
+      offlineDevice.add(new Option(`${name} (${address})`, address));
+    }
+    offlineDevice.disabled = !devices.length;
+    offlineDevice.value = offlineAddress.value.trim();
+    if (!offlineAddress.value.trim() && devices.length === 1) {
+      offlineAddress.value = devices[0].address;
+      offlineDevice.value = devices[0].address;
+    }
+    if (!offlineDevice.value) offlineDevice.selectedIndex = 0;
+    offlineDiscoveryStatus.textContent = devices.length
+      ? ""
+      : translateUiText("未找到 S3。请确认电脑和 S3 在同一 Wi-Fi，也可手动填写 IP。");
+  } catch {
+    offlineDiscoveryStatus.textContent = translateUiText("搜索失败。请检查应用的本地网络权限，也可手动填写 IP。");
+  } finally {
+    offlineDiscover.disabled = false;
+  }
+}
+
+offlinePanel.addEventListener("toggle", () => {
+  if (offlinePanel.open) void searchOfflineDevices();
+});
+offlineDiscover.addEventListener("click", searchOfflineDevices);
+offlineDevice.addEventListener("change", () => {
+  if (offlineDevice.value) offlineAddress.value = offlineDevice.value;
+});
+offlineAddress.addEventListener("input", () => {
+  offlineDevice.value = offlineAddress.value.trim();
+  if (!offlineDevice.value) offlineDevice.selectedIndex = 0;
+});
+
 document.getElementById("offline-upload-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (uploadingOffline || state.studio.busy || !state.commands.length) return;
 
-  const address = document.getElementById("offline-address").value.trim();
+  const address = offlineAddress.value.trim();
   const key = document.getElementById("offline-key").value.trim();
   const feedback = document.getElementById("offline-feedback");
   const link = document.getElementById("offline-device-link");
@@ -1934,7 +1987,7 @@ document.getElementById("offline-upload-form").addEventListener("submit", async 
   }
 });
 try {
-  document.getElementById("offline-address").value = localStorage.getItem("friendmaker-s3-address") || "";
+  offlineAddress.value = localStorage.getItem("friendmaker-s3-address") || "";
 } catch {}
 
 els.studioCopyLogButton.addEventListener("click", async () => {

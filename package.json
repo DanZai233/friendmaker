@@ -97,11 +97,13 @@
     "@serialport/parser-readline": "^13.0.0",
     "i18next": "^26.1.0",
     "image-q": "^4.0.0",
+    "multicast-dns": "7.2.5",
     "serialport": "^13.0.0",
     "sharp": "^0.34.3",
     "tar": "^7.5.13"
   },
   "devDependencies": {
+    "@types/multicast-dns": "7.2.4",
     "@types/node": "^24.0.15",
     "electron": "^41.4.0",
     "electron-builder": "^26.8.1",
