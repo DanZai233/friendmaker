@@ -37,6 +37,7 @@ import {
 import { SimulatedAckSender } from "../simulator/sender.js";
 import type { ResumePlan, SenderControls } from "../types.js";
 import { discoverOfflineDevices, isPrivateDeviceAddress } from "./offlineDiscovery.js";
+import { listS3UsbPorts, S3FirmwareFlasher } from "./s3Firmware.js";
 import {
   RecoverySessionStore,
   applyRecoveryProgress,
@@ -100,6 +101,7 @@ export interface StartWebServerOptions {
   appDataRoot?: string;
   recoverySessionsRoot?: string;
   toolingPaths?: ToolingConfig;
+  s3ResourcesRoot?: string;
 }
 
 export interface WebServerHandle {
@@ -108,6 +110,7 @@ export interface WebServerHandle {
   port: number;
   url: string;
   close: () => Promise<void>;
+  isS3Flashing: () => boolean;
 }
 
 interface WebRuntimeConfig {
@@ -119,6 +122,7 @@ interface WebRuntimeConfig {
   toolingManager: FirmwareToolingManager;
   windowsSerialDriverManager: WindowsSerialDriverManager;
   flashManager: FirmwareFlashManager;
+  s3Flasher?: S3FirmwareFlasher;
   recoverySessions: RecoverySessionStore;
 }
 
@@ -2271,6 +2275,16 @@ async function handleSimulate(request: IncomingMessage, response: ServerResponse
   }
 }
 
+function getOfflineCredentials(body: { address?: unknown; key?: unknown } | null) {
+  if (!isPrivateDeviceAddress(body?.address)) {
+    throw new HttpError(400, "Enter the ESP32-S3's private IPv4 address.");
+  }
+  if (typeof body.key !== "string" || !/^[A-Za-z0-9_-]{8,32}$/.test(body.key)) {
+    throw new HttpError(400, "Use an ESP32-S3 device key with 8 to 32 letters, numbers, underscores, or hyphens.");
+  }
+  return { address: body.address, key: body.key };
+}
+
 async function handleOfflineUpload(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const maxScriptBytes = 2 * 1024 * 1024;
   const body = (await readJsonBody(request, maxScriptBytes * 2 + 4096)) as {
@@ -2279,12 +2293,8 @@ async function handleOfflineUpload(request: IncomingMessage, response: ServerRes
     name?: unknown;
     script?: unknown;
   } | null;
-  if (!isPrivateDeviceAddress(body?.address)) {
-    throw new HttpError(400, "Enter the ESP32-S3's private IPv4 address.");
-  }
-  if (typeof body.key !== "string" || !/^[A-Za-z0-9_-]{8,32}$/.test(body.key)) {
-    throw new HttpError(400, "Use an ESP32-S3 device key with 8 to 32 letters, numbers, underscores, or hyphens.");
-  }
+  const { address, key } = getOfflineCredentials(body);
+  if (!body) throw new HttpError(400, "Missing drawing.");
   if (typeof body.name !== "string" || body.name.length <= 4 || !body.name.endsWith(".txt") ||
       body.name.startsWith(".") || Buffer.byteLength(body.name) > 48 ||
       /[\\/"\x00-\x1f]/u.test(body.name)) {
@@ -2298,9 +2308,9 @@ async function handleOfflineUpload(request: IncomingMessage, response: ServerRes
   form.set("script", new Blob([body.script], { type: "text/plain" }), body.name);
   let result: Response;
   try {
-    result = await fetch(`http://${body.address}/api/upload`, {
+    result = await fetch(`http://${address}/api/upload`, {
       method: "POST",
-      headers: { "X-FriendMaker-Key": body.key },
+      headers: { "X-FriendMaker-Key": key },
       body: form,
       signal: AbortSignal.timeout(45000),
       redirect: "error",
@@ -2312,7 +2322,109 @@ async function handleOfflineUpload(request: IncomingMessage, response: ServerRes
   if (!result.ok || payload?.name !== body.name) {
     throw new HttpError(502, typeof payload?.error === "string" ? payload.error : "The ESP32-S3 did not save the drawing.");
   }
-  json(response, 200, { name: payload.name, url: `http://${body.address}/` });
+  json(response, 200, { name: payload.name, url: `http://${address}/` });
+}
+
+async function handleS3Device(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const body = await readJsonBody(request, 4096) as {
+    address?: unknown; key?: unknown; action?: unknown; name?: unknown;
+  } | null;
+  const { address, key } = getOfflineCredentials(body);
+  const action = body?.action;
+  const isRead = action === "status" || action === "jobs";
+  if (!isRead && action !== "start" && action !== "pause" && action !== "resume" &&
+      action !== "stop" && action !== "select") {
+    throw new HttpError(400, "不支持此设备操作。");
+  }
+  const form = new URLSearchParams();
+  if (action === "select") {
+    if (typeof body?.name !== "string" || Buffer.byteLength(body.name) > 48) {
+      throw new HttpError(400, "图纸名称无效。");
+    }
+    form.set("name", body.name);
+  }
+  let result: Response;
+  try {
+    result = await fetch(`http://${address}/api/${action}`, {
+      method: isRead ? "GET" : "POST",
+      headers: { "X-FriendMaker-Key": key },
+      ...(!isRead ? { body: form } : {}),
+      redirect: "error",
+      signal: AbortSignal.timeout(3500),
+    });
+  } catch {
+    throw new HttpError(502, "连接不到 S3。请检查 IP 和 Wi-Fi。");
+  }
+  const payload: unknown = await result.json().catch(() => null);
+  if (!result.ok) {
+    const message = result.status === 401 || result.status === 403 ? "设备密钥不正确。" :
+      (payload as { error?: string } | null)?.error ?? "S3 拒绝了这次操作。";
+    throw new HttpError(result.status, message);
+  }
+  if (!payload) throw new HttpError(502, "S3 返回了无效的状态。");
+  json(response, 200, { result: payload });
+}
+
+async function handleDiscovery(response: ServerResponse): Promise<void> {
+  try {
+    json(response, 200, { devices: await discoverOfflineDevices() });
+  } catch {
+    throw new HttpError(503, "搜索不可用，请检查应用的本地网络权限。");
+  }
+}
+
+const s3Assets = new Set([
+  "s3.css", "s3.js", "drawingEditor.css", "drawingEditor.js", "drawingPlayback.js",
+]);
+
+async function handleS3Request(request: IncomingMessage, response: ServerResponse, pathname: string,
+    flasher: S3FirmwareFlasher): Promise<void> {
+  const asset = pathname.slice(1);
+  if (request.method === "GET" && pathname === "/") {
+    return serveStatic(response, "s3.html");
+  }
+  if ((request.method === "GET" || request.method === "HEAD") &&
+      (s3Assets.has(asset) || /^drawing-templates\/(?:masks|previews)\/[\w-]+\.png$/u.test(asset))) {
+    return serveStaticAsset(response, asset, { headOnly: request.method === "HEAD" });
+  }
+  if (request.method === "POST") {
+    if (pathname === "/api/generate") return handleGenerate(request, response);
+    if (pathname === "/api/offline/discover") return handleDiscovery(response);
+    if (pathname === "/api/offline/upload") return handleOfflineUpload(request, response);
+    if (pathname === "/api/s3/device") return handleS3Device(request, response);
+    if (pathname === "/api/s3/firmware/key") {
+      const body = await readJsonBody(request, 4096) as { port?: unknown } | null;
+      try {
+        const key = await flasher.readSetupKey(body?.port);
+        response.setHeader("Cache-Control", "no-store");
+        json(response, 200, { key });
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : String(error));
+      }
+      return;
+    }
+    if (pathname === "/api/s3/firmware/flash") {
+      const body = await readJsonBody(request, 4096) as { port?: unknown; mode?: unknown; confirmed?: unknown } | null;
+      try {
+        json(response, 202, { flash: await flasher.start(body?.port, body?.mode, body?.confirmed) });
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : String(error));
+      }
+      return;
+    }
+  }
+  if (request.method === "GET") {
+    if (pathname === "/api/drawing-templates") return handleDrawingTemplates(response);
+    if (pathname === "/api/s3/firmware") {
+      json(response, 200, { available: flasher.available, ports: await listS3UsbPorts(), flash: flasher.snapshot() });
+      return;
+    }
+    if (pathname === "/api/s3/firmware/status") {
+      json(response, 200, { flash: flasher.snapshot() });
+      return;
+    }
+  }
+  json(response, 404, { error: "Not found." });
 }
 
 async function handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -2324,6 +2436,7 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
 
     const url = new URL(request.url, `http://${webRuntime.host}:${webRuntime.port}`);
     assertTrustedApiRequest(request, url);
+    if (webRuntime.s3Flasher) return await handleS3Request(request, response, url.pathname, webRuntime.s3Flasher);
 
     if (request.method === "GET" && url.pathname === "/") {
       await serveStatic(response, "index.html");
@@ -2398,12 +2511,7 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
     }
 
     if (request.method === "POST" && url.pathname === "/api/offline/discover") {
-      try {
-        const devices = await discoverOfflineDevices();
-        json(response, 200, { devices });
-      } catch {
-        throw new HttpError(503, "Device discovery is unavailable. Check local network access.");
-      }
+      await handleDiscovery(response);
       return;
     }
 
@@ -2532,6 +2640,7 @@ export async function startWebServer(
         options.windowsDriverRoot ?? defaultWindowsDriverRoot,
       ),
       flashManager: new FirmwareFlashManager(),
+      ...(options.s3ResourcesRoot ? { s3Flasher: new S3FirmwareFlasher(options.s3ResourcesRoot) } : {}),
       recoverySessions: new RecoverySessionStore(
         options.recoverySessionsRoot ?? defaultRecoverySessionsRoot,
       ),
@@ -2564,6 +2673,7 @@ export async function startWebServer(
       host: webRuntime.host,
       port: actualPort,
       url: `http://${webRuntime.host}:${actualPort}`,
+      isS3Flashing: () => webRuntime.s3Flasher?.busy ?? false,
       close: async () => {
         if (closed) {
           return;
@@ -2609,7 +2719,9 @@ function isDirectRun(): boolean {
 }
 
 if (isDirectRun()) {
-  void startWebServer()
+  void startWebServer(process.argv.includes("--s3") ? {
+    s3ResourcesRoot: path.join(repoRoot, "release", "s3-resources"),
+  } : {})
     .then((handle) => {
       console.log(`Switch Auto Draw UI running at ${handle.url}`);
     })

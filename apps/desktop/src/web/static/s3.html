@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Friend Maker S3</title>
+  <link rel="stylesheet" href="/s3.css">
+  <link rel="stylesheet" href="/drawingEditor.css">
+  <script type="module" src="/s3.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wordmark">
+      <strong>Friend Maker S3</strong>
+      <span>Switch 2 无线绘图</span>
+    </div>
+    <nav aria-label="工作区">
+      <button type="button" data-view="studio" aria-current="page">绘图工作台</button>
+      <button type="button" data-view="firmware">刷写固件</button>
+    </nav>
+  </header>
+
+  <main class="shell">
+    <section id="studio" aria-label="绘图工作台">
+      <div class="studio-grid">
+        <aside class="card device" aria-labelledby="device-title">
+          <div class="card-heading">
+            <h1 id="device-title">S3 设备</h1>
+            <span id="device-badge" class="badge">待连接</span>
+          </div>
+          <form id="connect-form">
+            <div class="field">
+              <label for="devices">局域网设备</label>
+              <div class="group">
+                <select id="devices" disabled><option value="">选择设备</option></select>
+                <button id="discover" type="button">搜索</button>
+              </div>
+              <small id="discovery-note" role="status"></small>
+            </div>
+            <label class="field" for="address">IP 地址
+              <input id="address" placeholder="例如 192.168.4.1" inputmode="decimal" required>
+            </label>
+            <label class="field" for="key">设备密钥
+              <input id="key" type="password" placeholder="8–32 位设备密钥" minlength="8" maxlength="32"
+                pattern="[A-Za-z0-9_\-]{8,32}" autocomplete="off" required>
+            </label>
+            <button class="primary" id="connect" type="submit">连接 S3</button>
+          </form>
+          <p id="device-note" class="feedback" role="status"></p>
+
+          <div id="device-controls" class="device-controls" hidden>
+            <div class="device-status">
+              <div><strong id="drawing-status">待机</strong><small id="usb-status"></small></div>
+              <span id="drawing-count"></span>
+            </div>
+            <progress id="drawing-progress" max="1" value="0" aria-label="绘画进度"></progress>
+            <label class="field" for="jobs">板内图纸
+              <select id="jobs"><option value="">没有图纸</option></select>
+            </label>
+            <div class="group actions">
+              <button class="primary" data-action="start" type="button">开始</button>
+              <button data-action="pause" type="button">暂停</button>
+              <button data-action="resume" type="button">继续</button>
+              <button class="danger" data-action="stop" type="button">停止</button>
+            </div>
+            <div class="device-links">
+              <a id="control-link" target="_blank" rel="noopener noreferrer">设备控制页 ↗</a>
+              <a id="gamepad-link" target="_blank" rel="noopener noreferrer">虚拟手柄 ↗</a>
+            </div>
+          </div>
+          <p class="hint">平时用 Wi-Fi 控制。S3 的 USB / OTG 口连接 Switch 2，UART 口只在刷机时连接电脑。</p>
+        </aside>
+
+        <div class="drawing-workspace">
+          <section class="card preview-card">
+            <div class="card-heading">
+              <h1>图纸预览</h1>
+              <div class="group actions">
+                <button id="edit" type="button" disabled>编辑图纸</button>
+                <button id="simulate" type="button" disabled>绘画模拟</button>
+              </div>
+            </div>
+            <div class="preview-frame">
+              <img id="preview" alt="S3 将要绘制的图案" hidden>
+              <label id="preview-placeholder" class="preview-placeholder" for="image">
+                <strong>选择图片</strong>
+                <span>PNG、JPEG 或 WebP</span>
+              </label>
+            </div>
+            <dl id="stats" class="stats" hidden>
+              <div><dt>颜色</dt><dd id="color-stat">–</dd></div>
+              <div><dt>笔画</dt><dd id="stroke-stat">–</dd></div>
+              <div><dt>预计绘制</dt><dd id="time-stat">–</dd></div>
+            </dl>
+            <div class="group actions output-actions">
+              <button class="primary" id="upload" type="button" disabled>上传到 S3</button>
+              <button id="copy" type="button" disabled>复制脚本</button>
+              <button id="download" type="button" disabled>下载脚本</button>
+            </div>
+            <p id="drawing-note" class="feedback" role="status"></p>
+          </section>
+
+          <section class="card settings">
+            <div class="card-heading"><h2>转换设置</h2></div>
+            <form id="convert">
+              <label class="file-field" for="image">选择图片
+                <input id="image" type="file" accept="image/png,image/jpeg,image/webp">
+              </label>
+              <div class="fields">
+                <label class="field" for="mode">配色
+                  <select id="mode">
+                    <option value="official" selected>游戏色盘</option>
+                    <option value="palette">自定义多色</option>
+                    <option value="mono">单色</option>
+                  </select>
+                </label>
+                <label class="field" id="colors-field" for="colors">最多颜色
+                  <select id="colors">
+                    <option>4</option><option>6</option><option selected>8</option><option>9</option>
+                    <option>16</option><option>32</option><option>64</option><option>84</option>
+                    <option data-custom>128</option>
+                  </select>
+                </label>
+                <label class="field" for="brush">笔刷尺寸
+                  <select id="brush">
+                    <option value="1">1 像素</option><option value="3" selected>3 像素</option>
+                    <option value="7">7 像素</option><option value="13">13 像素</option>
+                    <option value="19">19 像素</option><option value="27">27 像素</option>
+                  </select>
+                </label>
+                <label class="field" for="template">画布模板
+                  <select id="template"><option value="none">正方形画布</option></select>
+                </label>
+              </div>
+              <label class="check"><input id="drag" type="checkbox">S3 连笔</label>
+              <label class="check"><input id="background" type="checkbox">去掉边缘背景</label>
+              <details class="placement">
+                <summary>图案大小与位置</summary>
+                <div class="fields">
+                  <label class="field" for="scale">大小（%）<input id="scale" type="number" value="100" min="10" max="200"></label>
+                  <label class="field" for="offset-x">水平偏移（%）<input id="offset-x" type="number" value="0" min="-100" max="100"></label>
+                  <label class="field" for="offset-y">垂直偏移（%）<input id="offset-y" type="number" value="0" min="-100" max="100"></label>
+                  <label class="field" id="threshold-field" for="threshold" hidden>单色阈值<input id="threshold" type="number" value="128" min="0" max="255"></label>
+                </div>
+              </details>
+              <button class="primary" type="submit" id="generate" disabled>生成预览</button>
+            </form>
+            <details class="script-import">
+              <summary>粘贴现有脚本</summary>
+              <form id="paste-form">
+                <label class="field" for="pasted">脚本内容
+                  <textarea id="pasted" rows="5" spellcheck="false" required></textarea>
+                </label>
+                <button id="upload-paste" type="submit" disabled>上传这份脚本</button>
+              </form>
+            </details>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="firmware" aria-label="刷写固件" hidden>
+      <div class="firmware-grid">
+        <section class="card">
+          <div class="card-heading"><h1>刷写 S3 固件</h1><span class="badge">N16R8</span></div>
+          <p class="hint">内置 ESP32-S3 N16R8 / Switch 2 固件。刷写时将 UART 口接到 Mac，并拔掉连接 Switch 2 的线。</p>
+          <form id="flash-form">
+            <div class="field">
+              <label for="ports">S3 的 USB 串口</label>
+              <div class="group">
+                <select id="ports" required><option value="">未检测到 USB 串口</option></select>
+                <button id="refresh-ports" type="button">刷新</button>
+              </div>
+            </div>
+            <fieldset>
+              <legend>刷写方式</legend>
+              <label class="option"><input type="radio" name="flash-mode" value="update" checked>
+                <span><strong>更新现有 S3</strong><small>只更新应用分区，保留 Wi-Fi、密钥和板内图纸。</small></span>
+              </label>
+              <label class="option"><input type="radio" name="flash-mode" value="install">
+                <span><strong>首次刷入</strong><small>用于新板。更换已有板的分区布局可能导致原有数据无法读取。</small></span>
+              </label>
+              <label class="check" id="confirm-field" hidden>
+                <input id="confirm-install" type="checkbox">我确认可以写入启动程序和分区表
+              </label>
+            </fieldset>
+            <div class="group actions">
+              <button id="flash" type="submit" class="primary" disabled>刷入内置固件</button>
+              <button id="read-key" type="button" disabled>读取配网密钥</button>
+            </div>
+          </form>
+          <p id="flash-note" class="feedback" role="status"></p>
+          <p id="setup-key-row" class="hint" hidden>热点密码和设备密钥 <code id="setup-key"></code></p>
+        </section>
+        <section class="card flash-progress">
+          <div class="card-heading"><h2>刷写记录</h2><span id="flash-state" class="badge">待执行</span></div>
+          <p id="flash-stage" class="hint">选择 USB 串口后开始刷写。</p>
+          <pre id="flash-log" tabindex="0" aria-label="刷写日志">等待刷写</pre>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

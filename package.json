@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "tsx apps/desktop/src/index.ts",
     "ui:dev": "tsx apps/desktop/src/web/server.ts",
+    "ui:s3": "tsx apps/desktop/src/web/server.ts --s3",
     "test:desktop": "node --import tsx --test apps/desktop/test/*.test.ts",
     "ci:local": "bash scripts/ci-local.sh",
     "ci:local:quick": "bash scripts/ci-local.sh --skip-firmware",
@@ -18,7 +19,7 @@
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
     "dist:mac": "npm run build && electron-builder --mac",
-    "dist:mac:s3": "npm run build && electron-builder --config electron-builder.s3.cjs --mac dmg --arm64 --publish never",
+    "dist:mac:s3": "npm run build:s3-web && node scripts/prepare-s3-release.mjs && npm run build && electron-builder --config electron-builder.s3.cjs --mac dmg --arm64 --publish never",
     "dist:win": "npm run dist:win:x64",
     "dist:win:x64": "npm run build && electron-builder --win --x64",
     "postinstall": "patch-package && electron-builder install-app-deps"

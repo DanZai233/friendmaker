@@ -6,6 +6,17 @@ module.exports = {
   productName: "Friend Maker S3",
   artifactName: "FriendMaker-S3-${version}-mac-${arch}.${ext}",
   directories: { ...build.directories, output: "release/s3" },
+  files: [
+    ...build.files,
+    "!dist/apps/desktop/src/web/static/*",
+    "dist/apps/desktop/src/web/static/s3.{html,js,css}",
+    "dist/apps/desktop/src/web/static/drawing{Editor,Playback}.{js,css}",
+    "dist/apps/desktop/src/web/static/drawing-templates/**/*",
+  ],
+  extraResources: [
+    { from: "build/icon.png", to: "icon.png" },
+    { from: "release/s3-resources", to: "s3" },
+  ],
   extraMetadata: { productName: "Friend Maker S3" },
   mac: {
     ...build.mac,

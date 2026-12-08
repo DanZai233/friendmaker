@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { startWebServer, type WebServerHandle } from "../web/server.js";
+import { isPrivateDeviceAddress } from "../web/offlineDiscovery.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -150,7 +151,14 @@ async function ensureWritableFirmwareRoot(): Promise<string> {
 }
 
 async function createMainWindow(): Promise<void> {
-  const firmwareRoot = await ensureWritableFirmwareRoot();
+  const firmware = isS3Edition ? {
+    s3ResourcesRoot: app.isPackaged
+      ? path.join(process.resourcesPath, "s3")
+      : path.join(repoRoot, "release", "s3-resources"),
+  } : {
+    firmwareRoot: await ensureWritableFirmwareRoot(),
+    refreshFirmwareRoot: ensureWritableFirmwareRoot,
+  };
   const appIcon = getAppIconPath();
   const isMac = process.platform === "darwin";
 
@@ -162,8 +170,7 @@ async function createMainWindow(): Promise<void> {
     host: "127.0.0.1",
     port: 0,
     staticRoot: getStaticRoot(),
-    firmwareRoot,
-    refreshFirmwareRoot: ensureWritableFirmwareRoot,
+    ...firmware,
     appDataRoot: getPlatformIoSafeDataRoot(),
     recoverySessionsRoot: getRecoverySessionsRoot(),
     windowsDriverRoot: getWindowsDriverRoot(),
@@ -191,8 +198,34 @@ async function createMainWindow(): Promise<void> {
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
+  if (isS3Edition) {
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+      const target = new URL(url);
+      if (target.protocol === "http:" && isPrivateDeviceAddress(target.hostname) &&
+          !target.username && !target.password &&
+          ((!target.port && target.pathname === "/") ||
+           (target.port === "81" && target.pathname === "/gamepad"))) {
+        void shell.openExternal(url).catch(() => undefined);
+      }
+      return { action: "deny" };
+    });
+    mainWindow.on("close", (event) => {
+      if (webServer?.isS3Flashing()) {
+        event.preventDefault();
+        showS3FlashInProgress();
+      }
+    });
+  }
 
   await mainWindow.loadURL(webServer.url);
+}
+
+function showS3FlashInProgress(): void {
+  if (!mainWindow) return;
+  void dialog.showMessageBox(mainWindow, {
+    message: "S3 正在刷写固件",
+    detail: "刷写完成后即可关闭 Friend Maker S3。",
+  });
 }
 
 async function stopWebServer(): Promise<void> {
@@ -241,7 +274,12 @@ if (!hasLock) {
     mainWindow.focus();
   });
 
-  app.on("before-quit", () => {
+  app.on("before-quit", (event) => {
+    if (webServer?.isS3Flashing()) {
+      event.preventDefault();
+      showS3FlashInProgress();
+      return;
+    }
     void stopWebServer();
   });
 

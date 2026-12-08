@@ -37,11 +37,15 @@ python -m esptool --chip esp32s3 --port '<串口>' write_flash 0x0 friendmaker-s
 
 Apple 芯片 Mac 可以安装 `Friend Maker S3.app`。打开 DMG 后，将应用拖入「应用程序」。这个本地构建使用临时签名，未经过 Apple 公证。
 
-如需自行打包，在仓库根目录运行 `npm ci`，再运行 `npm run dist:mac:s3`。DMG 会生成在 `release/s3/`。S3 客户端有独立的应用名称和数据目录，可以与原版同时安装。
+S3 客户端提供「绘图工作台」和「刷写固件」两个入口。工作台通过 Wi-Fi 搜索并连接 S3，上传后可以从左侧选择图纸、开始、暂停、继续或停止，也可以打开设备的虚拟手柄。日常使用时只有 S3 的 USB / OTG 口需要连接 Switch 2。
+
+「刷写固件」内置 N16R8 的 Switch 2 固件与 [Espressif esptool](https://github.com/espressif/esptool/releases/tag/v5.4.0)。刷写前将 UART 口连到 Mac，并拔掉连接 Switch 2 的 USB 线。「更新现有 S3」会核对分区表后写入应用分区，保留配网和图纸。「首次刷入」用于新板，会写入启动程序和分区表。首次刷入后可点击「读取配网密钥」，再短按 RST / EN 获取热点密码和设备密钥。
+
+如需自行打包，在 Apple 芯片 Mac 安装 PlatformIO，在仓库根目录运行 `npm ci` 和 `npm run dist:mac:s3`。构建会编译离线 S3 环境并准备校验过的 esptool。DMG 会生成在 `release/s3/`。用源码调试 S3 界面时运行 `npm run ui:s3`。
 
 ## 上传和绘画
 
-打开 Friend Maker S3。使用源码时，可在仓库根目录执行 `npm ci` 和 `npm run ui:dev`，再打开终端显示的本地地址。按原来流程处理图片并生成脚本，然后展开脚本面板里的 **ESP32-S3 无线离线绘画**。客户端会自动搜索同一网络里的 S3。选择设备、输入设备密钥，再点击「上传到 S3」。搜索不到时可手动填写板子 IP。如果 macOS 询问本地网络访问权限，允许后可点击「重新搜索」。也可点击「下载脚本」，在设备网页上传导出的 `.txt`。
+打开 Friend Maker S3。客户端会自动搜索同一网络里的 S3。选择设备、输入密钥并点击「连接 S3」，然后导入图片、生成并编辑图纸，再点击「上传到 S3」。搜索不到时可手动填写板子 IP。如果 macOS 询问本地网络访问权限，允许后可点击「搜索」。也可点击「下载脚本」，在设备网页上传导出的 `.txt`。
 
 手机可以直接打开 S3 控制台，在「图纸」下任选一种方式：
 
