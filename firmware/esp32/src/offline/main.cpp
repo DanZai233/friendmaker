@@ -7,6 +7,7 @@
 #include <mutex>
 
 #include "drawing_bundle.h"
+#include "gamepad_web.h"
 #include "runner.h"
 #include "script.h"
 #include "web_page.h"
@@ -295,6 +296,7 @@ void handleDeviceKey() {
 
   const bool reconnect = hotspot && server.client().localIP() == WiFi.softAPIP();
   accessKey = key;
+  GamepadWeb::updateKey(key);
   json(200, reconnect ? "{\"ok\":true,\"reconnect\":true}" : "{\"ok\":true,\"reconnect\":false}");
   if (hotspot) {
     hotspotKeyChangedAt = millis();
@@ -364,8 +366,8 @@ void bootTask(void *) {
 void setup() {
   pinMode(kBootPin, INPUT_PULLUP);
   Serial.begin(115200);
-  Runner::begin();
   preferencesReady = preferences.begin("fm-offline", false);
+  Runner::begin(preferencesReady && preferences.getBool("usb-pro", false));
   storageReady = preferencesReady && LittleFS.begin(!preferences.getBool("fs"));
   if (storageReady) {
     if (!preferences.getBool("fs")) preferences.putBool("fs", true);
@@ -420,6 +422,7 @@ void setup() {
   server.on("/api/wifi", HTTP_POST, handleWifi);
   server.on("/api/key", HTTP_POST, handleDeviceKey);
   server.begin();
+  GamepadWeb::begin(accessKey);
   bootTaskReady = xTaskCreate(bootTask, "boot_button", 3072, nullptr, 2, nullptr) == pdPASS;
 }
 
@@ -427,5 +430,13 @@ void loop() {
   if (!bootTaskReady) serviceBootKey();
   serviceWifi();
   server.handleClient();
+  if (storageReady && !Runner::busy() && !Runner::manualActive() && (connected || hotspot)) {
+    GamepadWeb::serviceTls(connected ? WiFi.localIP() : WiFi.softAPIP());
+  }
+  const int mode = GamepadWeb::takeModeRequest();
+  if (mode >= 0 && preferencesReady && !Runner::busy() && preferences.putBool("usb-pro", mode) == 1) {
+    delay(250);
+    ESP.restart();
+  }
   delay(2);
 }

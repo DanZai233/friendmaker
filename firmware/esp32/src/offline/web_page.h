@@ -35,7 +35,7 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
 </style>
 </head>
 <body><main>
-<header><h1>Friend Maker <span class="small">ESP32-S3</span></h1><span id="usb">等待连接</span></header>
+<header><h1>Friend Maker <span class="small">ESP32-S3</span></h1><span id="usb">等待连接</span><a id="gamepad" href="/gamepad">虚拟手柄</a></header>
 <section id="login">
   <form id="key-form">
     <label for="key">设备密钥</label>
@@ -154,6 +154,7 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
 <script src="/drawing.js"></script>
 <script>
 const el = (id) => document.getElementById(id);
+el("gamepad").href = "http://" + location.hostname + ":81/gamepad";
 let key = sessionStorage.getItem("deviceKey") || "";
 let working = false;
 let polling = false;

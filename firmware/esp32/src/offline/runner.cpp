@@ -21,6 +21,13 @@ struct Request {
 
 QueueHandle_t queue = nullptr;
 std::mutex submissionMutex;
+uint32_t manualSession = 0;
+uint32_t lastManualInput = 0;
+GamepadInput manualInput;
+
+void expireManualInput() {
+  if (manualSession && millis() - lastManualInput >= kGamepadLeaseMs) manualSession = 0;
+}
 
 bool canContinueInput();
 bool canStartInput();
@@ -82,8 +89,16 @@ bool runScript(const char *path) {
 void worker(void *) {
   Request request{};
   while (true) {
-    if (xQueueReceive(queue, &request, pdMS_TO_TICKS(100)) != pdTRUE) {
-      if (transport.mounted()) transport.neutral();
+    if (xQueueReceive(queue, &request, pdMS_TO_TICKS(8)) != pdTRUE) {
+      transport.service();
+      GamepadInput input;
+      {
+        const std::lock_guard<std::mutex> lock(submissionMutex);
+        expireManualInput();
+        if (!transport.mounted()) manualSession = 0;
+        if (manualSession) input = manualInput;
+      }
+      if (transport.mounted()) transport.apply(input);
       continue;
     }
     bool success = false;
@@ -109,7 +124,8 @@ void worker(void *) {
 
 bool submit(const String &value, bool test) {
   const std::lock_guard<std::mutex> lock(submissionMutex);
-  if (!queue || Runner::busy() || !transport.mounted()) return false;
+  expireManualInput();
+  if (!queue || Runner::busy() || manualSession || !transport.mounted()) return false;
   Request request{};
   if (value.length() >= sizeof(request.value)) return false;
   value.toCharArray(request.value, sizeof(request.value));
@@ -125,7 +141,8 @@ bool submit(const String &value, bool test) {
 }
 }
 
-void Runner::begin() {
+void Runner::begin(bool native) {
+  transport.setNative(native);
   controller.begin();
   queue = xQueueCreate(1, sizeof(Request));
   if (!queue || xTaskCreate(worker, "offline_drawing", 8192, nullptr, 2, nullptr) != pdPASS) {
@@ -134,6 +151,31 @@ void Runner::begin() {
     message.store("Could not start the drawing task.");
     state.store(State::Failed);
   }
+}
+
+bool Runner::nativeGamepad() { return transport.native(); }
+
+bool Runner::manualActive() {
+  const std::lock_guard<std::mutex> lock(submissionMutex);
+  expireManualInput();
+  return manualSession != 0;
+}
+
+bool Runner::setManualInput(uint32_t session, const GamepadInput &input) {
+  const std::lock_guard<std::mutex> lock(submissionMutex);
+  expireManualInput();
+  if (!session || !queue || busy() || !transport.mounted() || (manualSession && manualSession != session)) {
+    return false;
+  }
+  manualSession = session;
+  lastManualInput = millis();
+  manualInput = input;
+  return true;
+}
+
+void Runner::releaseManualInput(uint32_t session) {
+  const std::lock_guard<std::mutex> lock(submissionMutex);
+  if (session == manualSession) manualSession = 0;
 }
 
 bool Runner::online() { return transport.mounted(); }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include "gamepad_input.h"
 
 namespace Runner {
 enum class State { Ready, Running, Paused, Stopping, Done, Stopped, Failed, Testing };
@@ -10,7 +11,11 @@ struct Status {
   unsigned total;
   const char *message;
 };
-void begin();
+void begin(bool native = false);
+bool nativeGamepad();
+bool manualActive();
+bool setManualInput(uint32_t session, const GamepadInput &input);
+void releaseManualInput(uint32_t session);
 bool online();
 bool busy();
 Status status();

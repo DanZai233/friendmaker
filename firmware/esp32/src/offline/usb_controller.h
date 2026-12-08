@@ -1,6 +1,7 @@
 #pragma once
 
 #include <USBHID.h>
+#include "gamepad_input.h"
 #include "../controller_transport.h"
 
 class UsbController final : public ControllerTransport, public USBHIDDevice {
@@ -8,6 +9,10 @@ class UsbController final : public ControllerTransport, public USBHIDDevice {
   using Check = bool (*)();
   UsbController(Check canStartInput, Check canContinueInput);
   void begin() override;
+  void setNative(bool enabled) { native_ = enabled; }
+  bool native() const { return native_; }
+  void service();
+  bool apply(const GamepadInput &input);
   bool mounted() const;
   bool neutral();
   bool pressButtons(uint32_t buttonsMask, uint16_t holdMs, uint16_t settleMs) override;
@@ -20,8 +25,9 @@ class UsbController final : public ControllerTransport, public USBHIDDevice {
 
  private:
   USBHID hid_;
+  bool native_ = false;
   Check canStartInput_;
   Check canContinueInput_;
   bool send(const uint8_t *report);
-  bool hold(const uint8_t *report, uint16_t holdMs, uint16_t settleMs);
+  bool hold(const GamepadInput &input, uint16_t holdMs, uint16_t settleMs);
 };

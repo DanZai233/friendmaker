@@ -2,6 +2,7 @@
 
 #include <USB.h>
 #include <tusb.h>
+#include "switch2_pro.h"
 
 namespace {
 // HORIPAD S compatibility descriptor from Friend Maker PR #79 (Pegaiur).
@@ -44,6 +45,10 @@ UsbController::UsbController(Check canStartInput, Check canContinueInput)
     : canStartInput_(canStartInput), canContinueInput_(canContinueInput) {}
 
 void UsbController::begin() {
+  if (native_) {
+    Switch2Pro::begin();
+    return;
+  }
   USB.VID(0x0f0d);
   USB.PID(0x00c1);
   USB.usbClass(0);
@@ -62,11 +67,12 @@ uint16_t UsbController::_onGetDescriptor(uint8_t *buffer) {
 }
 
 bool UsbController::mounted() const {
-  return tud_mounted() && !tud_suspended();
+  return tud_mounted() && !tud_suspended() && (!native_ || Switch2Pro::ready());
 }
 
 void UsbController::printStatus(Print &output) const {
-  output.printf("INFO transport=switch2-usb mounted=%s\n", mounted() ? "true" : "false");
+  output.printf("INFO transport=%s mounted=%s\n", native_ ? "switch2-pro" : "switch2-usb",
+                mounted() ? "true" : "false");
 }
 
 bool UsbController::send(const uint8_t *report) {
@@ -78,15 +84,20 @@ bool UsbController::send(const uint8_t *report) {
   return false;
 }
 
-bool UsbController::neutral() {
-  return send(kNeutral);
+void UsbController::service() {
+  if (native_) Switch2Pro::service();
 }
 
-bool UsbController::hold(const uint8_t *report, uint16_t holdMs, uint16_t settleMs) {
-  if (!canStartInput_() || !send(report)) return false;
+bool UsbController::neutral() {
+  return apply(GamepadInput{});
+}
+
+bool UsbController::hold(const GamepadInput &input, uint16_t holdMs, uint16_t settleMs) {
+  if (!canStartInput_() || !apply(input)) return false;
   const uint32_t start = millis();
   bool ok = true;
   while (millis() - start < holdMs) {
+    service();
     if (!canContinueInput_() || !mounted()) {
       ok = false;
       break;
@@ -97,23 +108,35 @@ bool UsbController::hold(const uint8_t *report, uint16_t holdMs, uint16_t settle
 
   const uint32_t released = millis();
   while (millis() - released < settleMs) {
+    service();
     if (!canContinueInput_() || !mounted()) return false;
     delay(1);
   }
   return true;
 }
 
-bool UsbController::pressButtons(uint32_t buttonsMask, uint16_t holdMs, uint16_t settleMs) {
+bool UsbController::apply(const GamepadInput &input) {
+  if (native_) return Switch2Pro::send(input);
+  const uint32_t buttonsMask = input.buttons;
   uint16_t usbMask = 0;
   for (uint8_t i = 0; i < sizeof(kUsbButtonBits); ++i) {
     if (buttonsMask & (1ul << i)) usbMask |= 1u << kUsbButtonBits[i];
   }
   const uint8_t report[] = {uint8_t(usbMask), uint8_t(usbMask >> 8),
-                            hat(buttonsMask), 128, 128, 128, 128, 0};
-  return hold(report, holdMs, settleMs);
+                            hat(buttonsMask), input.axes[0], input.axes[1],
+                            input.axes[2], input.axes[3], 0};
+  return send(report);
+}
+
+bool UsbController::pressButtons(uint32_t buttonsMask, uint16_t holdMs, uint16_t settleMs) {
+  GamepadInput input;
+  input.buttons = buttonsMask;
+  return hold(input, holdMs, settleMs);
 }
 
 bool UsbController::moveDirection(int x, int y, uint16_t holdMs, uint16_t settleMs) {
-  const uint8_t report[] = {0, 0, 8, axis(x), axis(y), 128, 128, 0};
-  return hold(report, holdMs, settleMs);
+  GamepadInput input;
+  input.axes[0] = axis(x);
+  input.axes[1] = axis(y);
+  return hold(input, holdMs, settleMs);
 }
