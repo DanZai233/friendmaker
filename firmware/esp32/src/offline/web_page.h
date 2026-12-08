@@ -8,6 +8,7 @@ const char kWebPage[] PROGMEM = R"HTML(<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Friend Maker · S3</title>
+<link rel="stylesheet" href="/drawing-editor.css">
 <style>
 :root{font:16px/1.55 system-ui,sans-serif;color:#1a2c25;background:#eaf0eb;--ink:#1a2c25;--muted:#52675c;--line:#c5d3cb;--green:#145641}
 *{box-sizing:border-box}body{margin:0}main{max-width:47rem;margin:auto;padding:clamp(1rem,4vw,2.5rem)}
@@ -29,6 +30,12 @@ summary{cursor:pointer;font-weight:600;padding:.32rem 0}#feedback{margin:.6rem 0
 .result{margin:.8rem 0 0}.result canvas{width:min(100%,16rem);height:auto;display:block;border:1px solid var(--line);border-radius:.4rem;image-rendering:pixelated;
 background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
 .method-feedback{margin:.45rem 0 0;overflow-wrap:anywhere}
+.drawing-playback{width:min(34rem,calc(100% - 2rem));max-height:95vh;padding:1rem;border:1px solid var(--line);border-radius:1rem;background:#f9fcf9;color:var(--ink)}
+.drawing-playback::backdrop{background:#18241d99}.drawing-playback header{margin-bottom:.4rem}
+.playback-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}.playback-controls select{min-width:0}
+.playback-canvas{position:relative;max-width:100%;margin:.75rem auto}
+.playback-canvas canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#fff}
+.playback-cursor{position:absolute;width:9px;height:9px;border-radius:50%;border:1px solid #222;box-shadow:0 0 0 1px #fff;transform:translate(-50%,-50%);pointer-events:none}
 :focus-visible{outline:2px solid var(--green);outline-offset:3px}
 #active{overflow-wrap:anywhere}
 [hidden]{display:none!important}
@@ -86,10 +93,11 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
           </label>
           <label class="field" for="image-colors" id="image-colors-field">颜色数量
             <select id="image-colors">
-              <option value="8" selected>最多 8 色</option><option value="16">最多 16 色</option>
-              <option value="32">最多 32 色</option>
+              <option value="4">最多 4 色</option><option value="6">最多 6 色</option><option value="8" selected>最多 8 色</option><option value="9">最多 9 色</option><option value="16">最多 16 色</option>
+              <option value="32">最多 32 色</option><option value="64">最多 64 色</option><option value="84">最多 84 色</option>
             </select>
           </label>
+          <label class="full"><input type="checkbox" id="image-continuous"> 连笔绘画（试用）</label>
           <label class="full"><input type="checkbox" id="image-background"> 尝试去掉边缘背景</label>
         </div>
         <button id="generate" type="submit">生成预览</button>
@@ -97,7 +105,11 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
       <div id="drawing-result" class="result" hidden>
         <canvas id="drawing-preview" role="img" aria-label="将要绘制的像素图预览"></canvas>
         <p class="small" id="drawing-stats"></p>
-        <div class="row"><button id="save-generated" class="primary" type="button">保存到 S3</button></div>
+        <div class="row">
+          <button id="edit-drawing" type="button">编辑图纸</button>
+          <button id="play-drawing" type="button">绘画模拟</button>
+          <button id="save-generated" class="primary" type="button">保存到 S3</button>
+        </div>
       </div>
       <p id="draw-note" class="small method-feedback" role="status"></p>
     </details>
@@ -325,6 +337,24 @@ function clearDrawingPreview() {
   if (current) render(current);
 }
 
+function presentDrawing(plan, title, pixels, options) {
+  const preview = el("drawing-preview");
+  preview.width = window.FriendMakerDrawing.CANVAS_SIZE;
+  preview.height = preview.width;
+  const context = preview.getContext("2d");
+  if (!context) throw new Error("无法显示像素图预览。");
+  for (const cell of plan.preview) {
+    context.fillStyle = cell.color;
+    context.fillRect(cell.x, cell.y, cell.width, cell.height);
+  }
+  generated = {plan, title, pixels, options};
+  const seconds = Math.max(1, Math.ceil(plan.estimatedRuntimeMs / 1000));
+  const runtime = seconds < 60 ? seconds + " 秒" : Math.ceil(seconds / 60) + " 分钟";
+  el("drawing-stats").textContent = plan.colorCount + " 色 · " + plan.strokes + " 笔 · " + plan.commands + " 条指令 · 预计 " + runtime;
+  el("drawing-result").hidden = false;
+  showNote("draw-note", "预览已生成，可以编辑、模拟或保存。");
+}
+
 el("from-image").onchange = clearDrawingPreview;
 el("from-image").onsubmit = async (event) => {
   event.preventDefault();
@@ -341,26 +371,14 @@ el("from-image").onsubmit = async (event) => {
   try {
     const { CANVAS_SIZE, generateDrawing } = window.FriendMakerDrawing;
     const pixels = await imagePixels(file, CANVAS_SIZE, Number(el("image-size").value));
-    const plan = generateDrawing(pixels, {
+    const options = {
       mode: el("image-mode").value,
       colors: Number(el("image-colors").value),
       brushSize: Number(el("image-brush").value),
       removeBackground: el("image-background").checked,
-    });
-    const preview = el("drawing-preview");
-    preview.width = preview.height = CANVAS_SIZE;
-    const context = preview.getContext("2d");
-    if (!context) throw new Error("无法显示像素图预览。");
-    for (const cell of plan.preview) {
-      context.fillStyle = cell.color;
-      context.fillRect(cell.x, cell.y, cell.width, cell.height);
-    }
-    generated = {script: plan.script, title: file.name.replace(/\.[^.]+$/, "")};
-    const seconds = Math.max(1, Math.ceil(plan.estimatedRuntimeMs / 1000));
-    const runtime = seconds < 60 ? seconds + " 秒" : Math.ceil(seconds / 60) + " 分钟";
-    el("drawing-stats").textContent = plan.colorCount + " 色 · " + plan.commands + " 条指令 · 预计 " + runtime;
-    el("drawing-result").hidden = false;
-    showNote("draw-note", "预览已生成，可以保存。");
+      continuousStroke: el("image-continuous").checked,
+    };
+    presentDrawing(generateDrawing(pixels, options), file.name.replace(/\.[^.]+$/, ""), pixels, options);
   } catch (e) {
     showNote("draw-note", e.message);
   } finally {
@@ -371,8 +389,23 @@ el("from-image").onsubmit = async (event) => {
 
 el("save-generated").onclick = () => {
   if (!generated) return;
-  const file = new Blob([generated.script], {type: "text/plain"});
+  const file = new Blob([generated.plan.script], {type: "text/plain"});
   saveToBoard(file, "draw-note", safeScriptName(generated.title));
+};
+
+el("play-drawing").onclick = () => {
+  if (generated) window.FriendMakerPlayback.showDrawingPlayback(generated.plan.scriptLines, generated.plan.playback);
+};
+
+el("edit-drawing").onclick = () => {
+  if (!generated) return;
+  const {plan, pixels, options, title} = generated;
+  window.FriendMakerEditor.showDrawingEditor(plan.drawingDraft, (changes) => {
+    const edits = new Map(options.edits);
+    for (const [offset, color] of changes) edits.set(offset, color);
+    const updated = {...options, edits:[...edits]};
+    presentDrawing(window.FriendMakerDrawing.generateDrawing(pixels, updated), title, pixels, updated);
+  });
 };
 
 el("from-text").onsubmit = (event) => {

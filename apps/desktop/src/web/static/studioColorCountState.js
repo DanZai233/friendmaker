@@ -1,7 +1,7 @@
 export const COLOR_COUNT_OPTIONS_BY_MODE = {
   mono: [2],
-  palette: [8, 9, 16, 18, 24, 32, 64, 84, 128],
-  official: [8, 16, 32, 64, 84],
+  palette: [4, 6, 8, 9, 16, 18, 24, 32, 64, 84, 128],
+  official: [4, 6, 8, 9, 16, 32, 64, 84],
 };
 
 export function isStudioColorCountMode(mode) {

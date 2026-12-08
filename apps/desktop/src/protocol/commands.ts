@@ -6,6 +6,7 @@ export type DrawCommand =
   | { type: "move"; dx: number; dy: number }
   | { type: "stick"; x: -1 | 0 | 1; y: -1 | 0 | 1; ms: number }
   | { type: "line"; dx: number; dy: number; stride?: number }
+  | { type: "drag"; directions: string }
   | { type: "draw"; button: ControllerButton }
   | { type: "press"; button: ControllerButton }
   | { type: "color"; index: number }

@@ -1334,6 +1334,8 @@ async function handleGenerate(request: IncomingMessage, response: ServerResponse
     inputDelay?: number;
     buttonPressDuration?: number;
     recenterStrategy?: "off" | "time-saving";
+    continuousStroke?: boolean;
+    edits?: unknown;
   };
 
   if (!body.imageDataUrl) {
@@ -1391,6 +1393,8 @@ async function handleGenerate(request: IncomingMessage, response: ServerResponse
       removeBackground: body.removeBackground === true,
       drawingMask,
       recenterStrategy: body.recenterStrategy === "time-saving" ? "time-saving" : "off",
+      continuousStroke: body.continuousStroke === true,
+      edits: body.edits,
     },
   );
 
@@ -1430,6 +1434,8 @@ async function handleGenerate(request: IncomingMessage, response: ServerResponse
     previewDataUrl: `data:image/png;base64,${plan.previewPng.toString("base64")}`,
     commands: plan.commands,
     resumePlan: plan.resumePlan,
+    playback: plan.playback,
+    drawingDraft: plan.drawingDraft,
   });
 }
 
@@ -1470,6 +1476,9 @@ async function executeCommands(body: {
 
   try {
     if (target === "serial") {
+      if (body.commands.some((command) => /^DRAG /u.test(command))) {
+        throw new Error("Upload continuous-stroke scripts to an updated S3 using Wi-Fi.");
+      }
       if (!body.portPath) {
         throw new Error("Missing portPath.");
       }
@@ -1928,6 +1937,9 @@ async function handleExecutionStart(
     }
 
     const target: ExecutionTarget = body.target === "simulate" ? "simulate" : "serial";
+    if (target === "serial" && body.commands.some((command) => /^DRAG /u.test(command))) {
+      throw new Error("Upload continuous-stroke scripts to an updated S3 using Wi-Fi.");
+    }
     const portPath = target === "serial" ? preferSerialPath(body.portPath ?? "") : null;
     const normalizedProfileSummary = normalizeRecoveryProfileSummary(body.profileSummary);
 

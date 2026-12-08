@@ -8,6 +8,8 @@ import {
   rememberStudioColorCount,
   syncStudioColorCountState,
 } from "./studioColorCountState.js";
+import { showDrawingPlayback } from "./drawingPlayback.js";
+import { showDrawingEditor } from "./drawingEditor.js";
 
 document.documentElement.dataset.platform = window.friendMakerWindow?.platform ?? "browser";
 
@@ -179,6 +181,9 @@ const state = {
       official: 32,
     },
     removeBackground: false,
+    playback: null,
+    drawingDraft: null,
+    hasDragCommands: false,
     usedColorIndexes: [],
     generatedPalette: [],
     resumePlan: null,
@@ -347,6 +352,9 @@ const els = {
   templatePreviewLabel: document.getElementById("template-preview-label"),
   colorModeSelect: document.getElementById("color-mode-select"),
   colorCountSelect: document.getElementById("color-count-select"),
+  continuousStroke: document.getElementById("continuous-stroke"),
+  playDrawing: document.getElementById("play-drawing"),
+  editDrawing: document.getElementById("edit-drawing"),
   thresholdLabel: document.getElementById("threshold-label"),
   thresholdRange: document.getElementById("threshold-range"),
   thresholdValue: document.getElementById("threshold-value"),
@@ -1120,6 +1128,30 @@ els.autoRemoveBackgroundCheckbox.addEventListener("change", () => {
   syncStudioUi();
   scheduleStudioPreviewRefresh();
 });
+els.continuousStroke.addEventListener("change", () => {
+  syncStudioUi();
+  scheduleStudioPreviewRefresh();
+});
+els.playDrawing.addEventListener("click", () => {
+  if (state.studio.playback) showDrawingPlayback(state.commands, state.studio.playback, translateUiText);
+});
+els.editDrawing.addEventListener("click", () => {
+  const draft = state.studio.drawingDraft;
+  if (!draft || !studioDraftMatches(draft, buildStudioGeneratePayload())) return;
+  showDrawingEditor(draft.artwork, async (changes) => {
+    const edits = new Map(draft.edits);
+    for (const [offset, color] of changes) edits.set(offset, color);
+    cancelStudioPreviewRefresh();
+    setStudioBusy(true);
+    try {
+      const payload = await requestStudioGeneration([...edits]);
+      if (!payload) throw new Error(translateUiText("图纸生成已被更新，请重试。"));
+      applyGeneratedStudioPayload(payload);
+    } finally {
+      setStudioBusy(false);
+    }
+  }, translateUiText);
+});
 
 els.previewGuideSelect.addEventListener("change", () => {
   const nextMode = els.previewGuideSelect.value;
@@ -1556,18 +1588,34 @@ function buildStudioGeneratePayload() {
     threshold: Number(els.thresholdRange.value),
     previewScale: 12,
     removeBackground: state.studio.removeBackground,
+    continuousStroke: els.continuousStroke.checked,
     inputDelay: state.sharedTiming.inputDelay,
     buttonPressDuration: state.sharedTiming.buttonPressDuration,
     recenterStrategy: normalizeRecenterStrategy(state.studio.recenterStrategy),
   };
 }
 
-async function requestStudioGeneration() {
+function studioDraftKey(payload) {
+  const {
+    imageDataUrl, previewScale, inputDelay, buttonPressDuration, recenterStrategy, continuousStroke,
+    ...draftSettings
+  } = payload;
+  return JSON.stringify(draftSettings);
+}
+
+function studioDraftMatches(draft, payload) {
+  return draft.image === payload.imageDataUrl && draft.settings === studioDraftKey(payload);
+}
+
+async function requestStudioGeneration(explicitEdits) {
   const requestSerial = ++studioGenerateRequestSerial;
+  const input = buildStudioGeneratePayload();
+  const prior = state.studio.drawingDraft;
+  const edits = explicitEdits ?? (prior && studioDraftMatches(prior, input) ? prior.edits : undefined);
   const response = await fetch("/api/generate", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(buildStudioGeneratePayload()),
+    body: JSON.stringify({ ...input, edits }),
   });
   const payload = await response.json();
 
@@ -1579,11 +1627,22 @@ async function requestStudioGeneration() {
     return null;
   }
 
-  return payload;
+  return {
+    ...payload,
+    editableDraft: payload.drawingDraft ? {
+      artwork: payload.drawingDraft,
+      image: input.imageDataUrl,
+      settings: studioDraftKey(input),
+      edits: edits ?? [],
+    } : null,
+  };
 }
 
 function applyGeneratedStudioPayload(payload) {
   state.commands = payload.commands;
+  state.studio.playback = payload.playback ?? null;
+  state.studio.drawingDraft = payload.editableDraft ?? null;
+  state.studio.hasDragCommands = payload.stats.pathStats?.dragCount > 0;
   state.studio.resumePlan = payload.resumePlan ?? null;
   state.studio.usedColorIndexes = Array.isArray(payload.stats.usedColorIndexes)
     ? payload.stats.usedColorIndexes
@@ -1654,7 +1713,7 @@ function applyGeneratedStudioPayload(payload) {
       ? ` · ${formatRecenterStats(payload.stats.pathStats)}`
       : "";
   els.statCommands.textContent = payload.stats.pathStats
-    ? `${payload.stats.commandCount} · L ${payload.stats.pathStats.lineRunCount}${recenterStatsLabel}`
+    ? `${payload.stats.commandCount} · ${translateUiText("笔画")} ${payload.stats.pathStats.lineRunCount + payload.stats.pathStats.dragCount + payload.stats.pathStats.dotCount}${recenterStatsLabel}`
     : String(payload.stats.commandCount);
   els.statRuntime.textContent = payload.stats.estimatedRuntimeLabel;
   void updatePreviewBounds(payload);
@@ -3844,6 +3903,10 @@ function syncStudioUi() {
   els.offsetYRange.disabled = state.studio.busy || executionActive;
   els.offsetYInput.disabled = state.studio.busy || executionActive;
   els.colorModeSelect.disabled = state.studio.busy || executionActive;
+  els.continuousStroke.disabled = state.studio.busy || executionActive;
+  els.playDrawing.disabled = state.studio.busy || !state.studio.playback;
+  els.editDrawing.disabled = state.studio.busy || executionActive || !state.studio.drawingDraft ||
+    !studioDraftMatches(state.studio.drawingDraft, buildStudioGeneratePayload());
   els.recenterStrategyCheckbox.disabled = state.studio.busy || executionActive;
   els.autoRemoveBackgroundCheckbox.disabled = state.studio.busy || executionActive;
   els.previewGuideSelect.disabled = false;
@@ -3858,6 +3921,7 @@ function syncStudioUi() {
     state.studio.busy ||
     executionActive ||
     !hasImage ||
+    els.continuousStroke.checked ||
     !hasPort ||
     !controllerReady ||
     unsupportedSelectedBrush;
@@ -3865,6 +3929,7 @@ function syncStudioUi() {
     state.studio.busy ||
     executionActive ||
     state.commands.length === 0 ||
+    state.studio.hasDragCommands ||
     !hasPort ||
     !controllerReady ||
     unsupportedGeneratedBrush;

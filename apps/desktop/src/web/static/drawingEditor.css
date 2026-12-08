@@ -1,0 +1,50 @@
+.drawing-editor {
+  width: min(64rem, calc(100% - 1rem));
+  max-height: 95vh;
+  max-height: 95dvh;
+  padding: clamp(.65rem, 2vw, 1.2rem);
+  border: 1px solid var(--divider, #c5d3cb);
+  border-radius: 1rem;
+  color: var(--text, #1a2c25);
+  background: var(--surface, #f9fcf9);
+}
+
+.drawing-editor::backdrop { background: #24231db0; }
+.drawing-editor header, .drawing-editor footer {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 .65rem;
+}
+.drawing-editor footer { margin: .65rem 0 0; }
+.drawing-editor header h2, .drawing-editor h3, .drawing-editor p { margin: 0; }
+.editor-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(12rem, 1fr); gap: .85rem; }
+.editor-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .5rem; }
+.editor-tools label { display: inline-flex; align-items: center; gap: .3rem; }
+.drawing-editor [hidden] { display: none !important; }
+.editor-tools input[type="color"] { width: 2rem; height: 2rem; padding: .1rem; }
+.editor-viewport {
+  max-height: min(56vh, 35rem);
+  overflow: auto;
+  border: 1px solid var(--divider, #c5d3cb);
+  border-radius: .45rem;
+  background: repeating-conic-gradient(#e7e9e6 0 25%, #fff 0 50%) 0 0 / 16px 16px;
+}
+.editor-viewport canvas { width: 100%; display: block; height: auto; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
+.drawing-editor aside > label { display: block; margin-top: .35rem; }
+.editor-note { margin: .35rem 0 !important; color: var(--text-muted, #52675c); font-size: .88rem; }
+.editor-colors { max-height: 12rem; margin: .4rem 0; overflow: auto; display: grid; gap: .2rem; align-content: start; }
+.editor-colors button { display: flex; align-items: center; justify-content: flex-start; gap: .4rem; text-align: left; }
+.editor-swatch { display: inline-block; width: 1.05rem; height: 1.05rem; border: 1px solid #787a73; border-radius: .25rem; }
+.drawing-editor [aria-pressed="true"] { outline: 2px solid var(--primary, #145641); outline-offset: -2px; }
+.editor-replace { display: grid; gap: .35rem; }
+.editor-replace select { width: 100%; }
+.drawing-editor [data-apply] { color: #fff; background: var(--primary, #145641); border-color: transparent; }
+.drawing-editor [data-message] { font-size: .9rem; }
+
+@media (max-width: 660px) {
+  .editor-layout { grid-template-columns: minmax(0, 1fr); }
+  .editor-viewport { max-height: 42vh; }
+  .editor-colors { max-height: 8rem; }
+}

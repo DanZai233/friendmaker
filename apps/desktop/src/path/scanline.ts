@@ -57,6 +57,8 @@ const RECENTER_STICK_HOLD_MS = 2_000;
 const RECENTER_RELEASE_SETTLE_WAIT_MS = 1_000;
 const RECENTER_UI_SETTLE_WAIT_MS = 500;
 const COLOR_SELECT_CANVAS_SETTLE_WAIT_MS = 500;
+const MAX_DRAG_STEPS = 60;
+const MAX_NEAREST_DRAG_PIXELS = 2000;
 const NEIGHBOR_OFFSETS = [
   { dx: 1, dy: 0 },
   { dx: -1, dy: 0 },
@@ -675,6 +677,40 @@ function getUsedPaletteColors(pixelMap: PixelMap): Array<{ colorIndex: number; c
     .map(([colorIndex, colorHex]) => ({ colorIndex, colorHex }));
 }
 
+function dragDirection(from: Pixel, to: Pixel): string {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) + Math.abs(dy) !== 1) return "";
+  if (dx) return dx < 0 ? "L" : "R";
+  return dy < 0 ? "U" : "D";
+}
+
+function countDragStrokes(pixels: Pixel[], brushSize: number): number {
+  let strokes = 1;
+  let steps = 0;
+  for (let i = 1; i < pixels.length; i += 1) {
+    if (steps + brushSize > MAX_DRAG_STEPS || !dragDirection(pixels[i - 1]!, pixels[i]!)) {
+      strokes += 1;
+      steps = 0;
+    } else {
+      steps += brushSize;
+    }
+  }
+  return strokes;
+}
+
+function getDragOrder(
+  ordered: Pixel[],
+  current: { x: number; y: number },
+  grid: BrushGrid,
+): Pixel[] {
+  if (ordered.length <= 1 || ordered.length > MAX_NEAREST_DRAG_PIXELS) return ordered;
+  const nearest = getNearestNeighborPixelsByComponents(ordered, current, grid);
+  const cost = (pixels: Pixel[]) =>
+    estimateTravelDistance(current, pixels, grid) + countDragStrokes(pixels, grid.brushSize);
+  return cost(nearest) < cost(ordered) ? nearest : ordered;
+}
+
 function canExtendRun(run: Pixel[], pixel: Pixel): boolean {
   const previous = run[run.length - 1];
 
@@ -712,7 +748,7 @@ function appendPixelRun(
   profile: DrawingProfile,
   grid: BrushGrid,
   recenterPlanner: RecenterPlanner,
-  options: { allowInitialRecenter?: boolean } = {},
+  options: { allowInitialRecenter?: boolean; directions?: string } = {},
 ): { position: { x: number; y: number }; paintCommandIndex: number | null } {
   const firstPixel = run[0];
   const lastPixel = run[run.length - 1];
@@ -726,7 +762,9 @@ function appendPixelRun(
   });
   const paintCommandIndex = commands.length;
 
-  if (run.length === 1) {
+  if (options.directions) {
+    commands.push({ type: "drag", directions: options.directions });
+  } else if (run.length === 1) {
     commands.push(drawCommand(profile.drawButton));
   } else {
     const firstPosition = toCanvasPosition(firstPixel, grid);
@@ -752,15 +790,22 @@ function appendOrderedPixels(
   profile: DrawingProfile,
   grid: BrushGrid,
   recenterPlanner: RecenterPlanner,
-  options: { allowInitialRecenter?: boolean } = {},
+  options: { allowInitialRecenter?: boolean; continuousStroke?: boolean } = {},
 ): { position: { x: number; y: number }; firstPaintCommandIndex: number | null } {
   let currentPosition = current;
   let run: Pixel[] = [];
   let firstPaintCommandIndex: number | null = null;
   let isFirstRun = true;
+  let directions = "";
 
   for (const pixel of orderedPixels) {
-    if (canExtendRun(run, pixel)) {
+    const previous = run[run.length - 1];
+    const direction = options.continuousStroke && previous ? dragDirection(previous, pixel) : "";
+    const canExtend = options.continuousStroke
+      ? !previous || (direction && directions.length + grid.brushSize <= MAX_DRAG_STEPS)
+      : canExtendRun(run, pixel);
+    if (canExtend) {
+      directions += direction.repeat(grid.brushSize);
       run.push(pixel);
       continue;
     }
@@ -772,11 +817,12 @@ function appendOrderedPixels(
       profile,
       grid,
       recenterPlanner,
-      { allowInitialRecenter: !isFirstRun || (options.allowInitialRecenter ?? true) },
+      { allowInitialRecenter: !isFirstRun || (options.allowInitialRecenter ?? true), directions },
     );
     currentPosition = appendedRun.position;
     firstPaintCommandIndex ??= appendedRun.paintCommandIndex;
     run = [pixel];
+    directions = "";
     isFirstRun = false;
   }
 
@@ -787,7 +833,7 @@ function appendOrderedPixels(
     profile,
     grid,
     recenterPlanner,
-    { allowInitialRecenter: !isFirstRun || (options.allowInitialRecenter ?? true) },
+    { allowInitialRecenter: !isFirstRun || (options.allowInitialRecenter ?? true), directions },
   );
   firstPaintCommandIndex ??= appendedRun.paintCommandIndex;
   return {
@@ -827,9 +873,11 @@ function appendResumeSegment(
     slotIndex: number | null;
     resumePrefixCommands: DrawCommand[];
     allowInitialRecenter?: boolean;
+    continuousStroke: boolean;
   },
 ): { x: number; y: number } {
-  const firstPixel = orderedPixels[0];
+  const pixels = meta.continuousStroke ? getDragOrder(orderedPixels, current, grid) : orderedPixels;
+  const firstPixel = pixels[0];
 
   if (!firstPixel) {
     return current;
@@ -838,12 +886,12 @@ function appendResumeSegment(
   const firstCanvasPosition = toCanvasPosition(firstPixel, grid);
   const appendedPixels = appendOrderedPixels(
     commands,
-    orderedPixels,
+    pixels,
     current,
     profile,
     grid,
     recenterPlanner,
-    { allowInitialRecenter: meta.allowInitialRecenter ?? true },
+    { allowInitialRecenter: meta.allowInitialRecenter ?? true, continuousStroke: meta.continuousStroke },
   );
 
   resumeSegments.push({
@@ -865,6 +913,7 @@ export function generateScanlinePlan(
   profile: DrawingProfile,
   pathStrategy: PathStrategy = "scanline",
   recenterStrategy: RecenterStrategy = "off",
+  continuousStroke = false,
 ): GeneratedScanlinePlan {
   const commands: DrawCommand[] = [];
   const grid = createBrushGrid(profile);
@@ -926,6 +975,7 @@ export function generateScanlinePlan(
         recenterPlanner,
         {
           segmentIndex,
+          continuousStroke,
           colorHex: orderedPixels[0]?.colorHex ?? null,
           slotIndex: null,
           resumePrefixCommands: [
@@ -975,6 +1025,7 @@ export function generateScanlinePlan(
           recenterPlanner,
           {
             segmentIndex,
+            continuousStroke,
             colorHex: color.colorHex,
             slotIndex,
             resumePrefixCommands: [
@@ -1029,6 +1080,7 @@ export function generateScanlinePlan(
           recenterPlanner,
           {
             segmentIndex,
+            continuousStroke,
             colorHex: color.colorHex,
             slotIndex,
             resumePrefixCommands: [
@@ -1068,6 +1120,10 @@ export function generateScanlineCommands(
 }
 
 export function estimateRuntimeMs(commands: DrawCommand[], profile: DrawingProfile): number {
+  return getCommandDurationsMs(commands, profile).reduce((total, duration) => total + duration, 0);
+}
+
+export function getCommandDurationsMs(commands: DrawCommand[], profile: DrawingProfile): number[] {
   let timing = {
     buttonPressMs: profile.buttonPressDuration,
     inputDelayMs: profile.inputDelay,
@@ -1075,7 +1131,7 @@ export function estimateRuntimeMs(commands: DrawCommand[], profile: DrawingProfi
   };
   const basicPaletteState = createBasicPaletteTimingState();
 
-  return commands.reduce((total, command) => {
+  return commands.map((command) => {
     switch (command.type) {
       case "inputConfig":
         timing = {
@@ -1083,28 +1139,29 @@ export function estimateRuntimeMs(commands: DrawCommand[], profile: DrawingProfi
           inputDelayMs: command.inputDelayMs,
           homeMs: command.homeMs,
         };
-        return total;
+        return 0;
       case "home":
-        return total + timing.homeMs * 2 + timing.inputDelayMs;
+        return timing.homeMs * 2 + timing.inputDelayMs;
       case "move":
         return (
-          total +
           (Math.abs(command.dx) + Math.abs(command.dy)) *
             (timing.buttonPressMs + timing.inputDelayMs)
         );
       case "stick":
-        return total + command.ms + timing.inputDelayMs;
+        return command.ms + timing.inputDelayMs;
       case "line":
         {
           const metrics = getLineCommandMetrics(command.dx, command.dy, command.stride ?? 1);
 
-          return total + metrics.actionCount * (timing.buttonPressMs + timing.inputDelayMs);
+          return metrics.actionCount * (timing.buttonPressMs + timing.inputDelayMs);
         }
       case "draw":
       case "press":
-        return total + timing.buttonPressMs + timing.inputDelayMs;
+        return timing.buttonPressMs + timing.inputDelayMs;
+      case "drag":
+        return (command.directions.length + 1) * (timing.buttonPressMs + timing.inputDelayMs);
       case "color":
-        return total + estimateColorSelectDurationMs(command.index, timing);
+        return estimateColorSelectDurationMs(command.index, timing);
       case "paletteConfig":
         {
           const hex = command.colorHex.replace(/^#/u, "");
@@ -1112,7 +1169,7 @@ export function estimateRuntimeMs(commands: DrawCommand[], profile: DrawingProfi
           const green = Number.parseInt(hex.slice(2, 4), 16);
           const blue = Number.parseInt(hex.slice(4, 6), 16);
 
-          return total + estimatePaletteConfigDurationMs(command.slot, red, green, blue, timing);
+          return estimatePaletteConfigDurationMs(command.slot, red, green, blue, timing);
         }
       case "basicPaletteConfig":
         {
@@ -1129,19 +1186,19 @@ export function estimateRuntimeMs(commands: DrawCommand[], profile: DrawingProfi
             command.row,
             command.col,
           );
-          return total + estimatedDuration;
+          return estimatedDuration;
         }
       case "basicPaletteReset":
         resetBasicPaletteTimingState(basicPaletteState);
-        return total + timing.inputDelayMs;
+        return timing.inputDelayMs;
       case "wait":
-        return total + command.ms;
+        return command.ms;
       case "pause":
       case "resume":
       case "end":
-        return total + timing.inputDelayMs;
+        return timing.inputDelayMs;
       default:
-        return total;
+        return 0;
     }
-  }, 0);
+  });
 }

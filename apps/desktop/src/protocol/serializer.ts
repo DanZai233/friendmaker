@@ -16,6 +16,8 @@ export function serializeCommand(command: DrawCommand): string {
         : `L ${command.dx} ${command.dy}`;
     case "draw":
       return "P";
+    case "drag":
+      return `DRAG ${command.directions}`;
     case "press":
       return `BTN ${command.button}`;
     case "color":

@@ -473,6 +473,10 @@ void setup() {
     server.sendHeader("Cache-Control", "no-store");
     server.send_P(200, "text/javascript; charset=utf-8", kS3DrawingScript, sizeof(kS3DrawingScript) - 1);
   });
+  server.on("/drawing-editor.css", HTTP_GET, []() {
+    server.sendHeader("Cache-Control", "no-store");
+    server.send_P(200, "text/css; charset=utf-8", kS3DrawingEditorCss, sizeof(kS3DrawingEditorCss) - 1);
+  });
   server.on("/api/status", HTTP_GET, status);
   server.on("/api/jobs", HTTP_GET, listJobs);
   server.on("/api/upload", HTTP_POST, finishUpload, receiveUpload);

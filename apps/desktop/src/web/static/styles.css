@@ -1566,6 +1566,32 @@ input[type="range"] {
   display: none;
 }
 
+.playback-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.drawing-playback {
+  width: min(34rem, calc(100% - 2rem));
+  max-height: 95vh;
+  border: 1px solid var(--divider);
+  border-radius: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.drawing-playback::backdrop { background: #2a211a99; }
+.drawing-playback header, .playback-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.drawing-playback header { justify-content: space-between; }
+.drawing-playback h2, .drawing-playback p { margin: .35rem 0; }
+.drawing-playback progress { width: 100%; }
+.playback-canvas { position: relative; max-width: 100%; margin: .75rem auto; }
+.playback-canvas canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; background: #fff; }
+.playback-cursor { position: absolute; width: 9px; height: 9px; border-radius: 50%; border: 1px solid #222; box-shadow: 0 0 0 1px #fff; transform: translate(-50%, -50%); pointer-events: none; }
+
 .log-output {
   margin: 0;
   padding: 10px;

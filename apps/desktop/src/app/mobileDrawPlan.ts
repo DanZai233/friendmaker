@@ -2,15 +2,17 @@ import { createBrushGrid, gridCellBounds } from "../brushGrid.js";
 import { DEFAULT_OFFICIAL_PALETTE, DEFAULT_PALETTE, DEFAULT_PROFILE } from "../config/defaultProfile.js";
 import { pixelizeRaster } from "../image/pixelizeRaster.js";
 import { removeBorderBackground } from "../image/removeBackground.js";
-import { estimateRuntimeMs, generateScanlinePlan } from "../path/scanline.js";
+import { generateScanlinePlan } from "../path/scanline.js";
 import { serializeCommands } from "../protocol/serializer.js";
 import type { BrushSize, ColorMode, DrawingProfile, RasterData } from "../types.js";
+import { buildDrawingPlayback } from "./drawingPlayback.js";
+import { buildDrawingDraft, type DrawingEdit } from "../image/drawingEdits.js";
 
 export const CANVAS_SIZE = DEFAULT_PROFILE.canvasWidth;
 
 export function generateDrawing(
   pixels: Uint8ClampedArray,
-  options: { mode: ColorMode; colors: number; brushSize: BrushSize; removeBackground: boolean },
+  options: { mode: ColorMode; colors: number; brushSize: BrushSize; removeBackground: boolean; continuousStroke?: boolean; edits?: DrawingEdit[] },
 ) {
   const profile: DrawingProfile = {
     ...DEFAULT_PROFILE,
@@ -26,7 +28,9 @@ export function generateDrawing(
     throw new Error("图片尺寸无效。");
   }
 
-  const { pixelMap } = pixelizeRaster(options.removeBackground ? removeBorderBackground(raster) : raster, profile);
+  const { pixelMap } = pixelizeRaster(
+    options.removeBackground ? removeBorderBackground(raster) : raster, profile, null, options.edits,
+  );
   const grid = createBrushGrid(profile);
   const preview = pixelMap.flatMap((row) => row
     .filter((pixel) => pixel.alpha > 0 && pixel.colorIndex >= 0 &&
@@ -35,12 +39,18 @@ export function generateDrawing(
   if (!preview.length) {
     throw new Error("没有可绘制的像素。可关闭去背景，或换一种配色。");
   }
-  const { commands } = generateScanlinePlan(pixelMap, profile);
+  const { commands, resumePlan } = generateScanlinePlan(pixelMap, profile, undefined, undefined, options.continuousStroke);
+  const scriptLines = serializeCommands(commands);
+  const playback = buildDrawingPlayback(commands, profile, resumePlan);
   return {
-    script: serializeCommands(commands).join("\n") + "\n",
+    script: scriptLines.join("\n") + "\n",
     commands: commands.length,
+    strokes: commands.filter((command) => command.type === "draw" || command.type === "line" || command.type === "drag").length,
     colorCount: new Set(preview.map((cell) => cell.color)).size,
-    estimatedRuntimeMs: estimateRuntimeMs(commands, profile),
+    estimatedRuntimeMs: playback.durations.reduce((total, duration) => total + duration, 0),
     preview,
+    scriptLines,
+    playback,
+    drawingDraft: buildDrawingDraft(pixelMap, profile, null),
   };
 }

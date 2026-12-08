@@ -31,7 +31,7 @@ void expireManualInput() {
 
 bool canContinueInput();
 bool canStartInput();
-UsbController transport(canStartInput, canContinueInput);
+UsbController transport(canStartInput, canContinueInput, [] { return state.load() == State::Paused; });
 SwitchController controller(transport);
 
 bool canContinueInput() {

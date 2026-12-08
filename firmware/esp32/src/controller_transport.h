@@ -76,6 +76,7 @@ class ControllerTransport {
     return pressButtons(buttonsMask, holdMs, settleMs);
   }
   virtual bool moveDirection(int x, int y, uint16_t holdMs, uint16_t settleMs) = 0;
+  virtual bool dragStroke(const char *, uint16_t, uint16_t) { return false; }
   virtual bool resetConnection(bool reconnectLastPeer = false) = 0;
   virtual bool clearStoredPeer() = 0;
   virtual void printStatus(Print &output) const = 0;

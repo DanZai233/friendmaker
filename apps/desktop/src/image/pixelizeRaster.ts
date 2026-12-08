@@ -3,6 +3,7 @@ import type { DrawingProfile, PixelMap, PixelizationResult, RasterData, RgbColor
 import { colorDistanceSquared, parseHexColor } from "../utils/colors.js";
 import { isDrawingMaskCellEnabled, type DrawingMaskCoverageMap } from "./drawingMask.js";
 import { quantizePixels } from "./quantize.js";
+import { applyDrawingEdits } from "./drawingEdits.js";
 
 interface PixelColorUsage {
   colorIndex: number;
@@ -183,26 +184,42 @@ function limitPixelMapColors(pixelMap: PixelMap, colorCount: number): PixelMap {
     }
   }
 
-  if (colorUsageByIndex.size <= colorCount) {
-    return pixelMap;
+  const usages = Array.from(colorUsageByIndex.values())
+    .sort((left, right) => right.count - left.count || left.colorIndex - right.colorIndex);
+  const selectedUsages: PixelColorUsage[] = [];
+  const minimumDistanceSquared = colorCount <= 9 ? 24 ** 2 : 0;
+  const remaining = usages.map((usage) => ({ usage, distance: Number.POSITIVE_INFINITY }));
+
+  while (remaining.length && selectedUsages.length < colorCount) {
+    // A small high-contrast feature can contribute more than another shade of a large fill.
+    let best = 0;
+    let bestScore = -1;
+    for (const [index, entry] of remaining.entries()) {
+      if (entry.distance <= minimumDistanceSquared) continue;
+      const score = Math.sqrt(entry.usage.count) * entry.distance;
+      if (score > bestScore) {
+        best = index;
+        bestScore = score;
+      }
+    }
+    if (bestScore < 0) break;
+    const selected = remaining[best]!.usage;
+    remaining.splice(best, 1);
+    selectedUsages.push(selected);
+    for (const entry of remaining) {
+      entry.distance = Math.min(entry.distance, colorDistanceSquared(entry.usage.rgb, selected.rgb));
+    }
   }
 
-  const selectedUsages = Array.from(colorUsageByIndex.values())
-    .sort((left, right) => right.count - left.count || left.colorIndex - right.colorIndex)
-    .slice(0, colorCount);
-  const selectedUsageIndexes = new Set(selectedUsages.map((usage) => usage.colorIndex));
+  const replacements = new Map(remaining.map(({ usage }) => [
+    usage.colorIndex, findNearestPixelColorUsage(usage.rgb, selectedUsages),
+  ]));
+  if (!replacements.size) return pixelMap;
 
   return pixelMap.map((row) =>
     row.map((pixel) => {
-      if (pixel.alpha <= 0 || pixel.colorIndex < 0 || selectedUsageIndexes.has(pixel.colorIndex)) {
-        return pixel;
-      }
-
-      const sourceUsage = colorUsageByIndex.get(pixel.colorIndex);
-      const nearestUsage = findNearestPixelColorUsage(
-        sourceUsage?.rgb ?? parseHexColor(pixel.colorHex),
-        selectedUsages,
-      );
+      if (pixel.alpha <= 0) return pixel;
+      const nearestUsage = replacements.get(pixel.colorIndex);
 
       if (!nearestUsage) {
         return pixel;
@@ -221,6 +238,7 @@ export function pixelizeRaster(
   image: RasterData,
   profile: DrawingProfile,
   drawingMaskCoverageMap: DrawingMaskCoverageMap | null = null,
+  edits?: unknown,
 ): PixelizationResult {
   const fullPixelMap = quantizePixels(image, {
     colorMode: profile.colorMode,
@@ -233,6 +251,7 @@ export function pixelizeRaster(
     profile.colorMode === "mono"
       ? collapsedPixelMap
       : limitPixelMapColors(collapsedPixelMap, profile.colorCount);
+  applyDrawingEdits(pixelMap, profile, drawingMaskCoverageMap, edits);
 
   const usedColorIndexes = Array.from(
     new Set(

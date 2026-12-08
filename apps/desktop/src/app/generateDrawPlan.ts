@@ -4,7 +4,6 @@ import { createBrushGrid, gridCellBounds, isGridCellInBounds } from "../brushGri
 import { pixelizeImage } from "../image/pixelize.js";
 import { renderPreviewToBuffer } from "../image/renderPreview.js";
 import {
-  estimateRuntimeMs,
   generateScanlinePlan,
   type PathStrategy,
   type RecenterStats,
@@ -13,9 +12,14 @@ import {
 import { serializeCommands } from "../protocol/serializer.js";
 import type { DrawCommand } from "../protocol/commands.js";
 import type { CanvasBounds, DrawingMask, DrawingProfile, PixelMap, ResumePlan } from "../types.js";
+import { buildDrawingPlayback } from "./drawingPlayback.js";
+import { buildDrawingDraft } from "../image/drawingEdits.js";
+import { createDrawingMaskCoverageMap } from "../image/drawingMask.js";
 
 export interface DrawPlanPathStats {
   lineRunCount: number;
+  dragCount: number;
+  dotCount: number;
   maxMoveSteps: number;
   longMoveOver50: number;
   longMoveOver100: number;
@@ -38,6 +42,8 @@ export interface DrawPlan {
   previewPng: Buffer;
   imageBounds: CanvasBounds | null;
   pathStats: DrawPlanPathStats;
+  playback: ReturnType<typeof buildDrawingPlayback>;
+  drawingDraft: ReturnType<typeof buildDrawingDraft>;
 }
 
 export async function generateDrawPlan(
@@ -52,6 +58,8 @@ export async function generateDrawPlan(
     drawingMask?: DrawingMask | null;
     pathStrategy?: PathStrategy;
     recenterStrategy?: RecenterStrategy;
+    continuousStroke?: boolean;
+    edits?: unknown;
   },
 ): Promise<DrawPlan> {
   const unsupportedBrushShapeMessage = getUnsupportedBrushShapeMessageForProfile(profile);
@@ -67,10 +75,12 @@ export async function generateDrawPlan(
     profile,
     options?.pathStrategy,
     options?.recenterStrategy,
+    options?.continuousStroke,
   );
   const drawCommands = scanlinePlan.commands;
   const imageBounds = calculateCanvasBounds(pixelMap, profile);
   const pathStats = calculatePathStats(drawCommands, scanlinePlan.recenterStats);
+  const playback = buildDrawingPlayback(drawCommands, profile, scanlinePlan.resumePlan);
   const paletteHexes = Array.from(
     pixelMap
       .flatMap((row) =>
@@ -91,10 +101,16 @@ export async function generateDrawPlan(
     usedColorIndexes,
     paletteHexes,
     totalPixels: countDrawablePixels(pixelMap),
-    estimatedRuntimeMs: estimateRuntimeMs(drawCommands, profile),
+    estimatedRuntimeMs: playback.durations.reduce((total, duration) => total + duration, 0),
     previewPng,
     imageBounds,
     pathStats,
+    playback,
+    drawingDraft: buildDrawingDraft(
+      pixelMap,
+      profile,
+      createDrawingMaskCoverageMap(options?.drawingMask ?? null, createBrushGrid(profile)),
+    ),
   };
 }
 
@@ -150,6 +166,8 @@ export function calculatePathStats(
   recenterStats?: RecenterStats,
 ): DrawPlanPathStats {
   let lineRunCount = 0;
+  let dragCount = 0;
+  let dotCount = 0;
   let maxMoveSteps = 0;
   let longMoveOver50 = 0;
   let longMoveOver100 = 0;
@@ -160,6 +178,8 @@ export function calculatePathStats(
       lineRunCount += 1;
       continue;
     }
+    if (command.type === "drag") dragCount += 1;
+    if (command.type === "draw") dotCount += 1;
 
     if (command.type !== "move") {
       continue;
@@ -183,6 +203,8 @@ export function calculatePathStats(
 
   return {
     lineRunCount,
+    dragCount,
+    dotCount,
     maxMoveSteps,
     longMoveOver50,
     longMoveOver100,

@@ -2,6 +2,7 @@
 
 #include <limits.h>
 #include "../config.h"
+#include "../controller.h"
 
 namespace {
 constexpr size_t kMaxCommandLength = 80;
@@ -92,6 +93,7 @@ bool validDrawingCommand(const String &line) {
   if (op("CFG")) return count == 5 && strcmp(tokens[1], "INPUT") == 0 &&
       range(2, 1, 60000) && range(3, 1, 60000) && range(4, 1, 60000);
   if (op("M")) return count == 3 && range(1, -256, 256) && range(2, -256, 256);
+  if (op("DRAG")) return count == 2 && validDragDirections(tokens[1]);
   if (op("L")) {
     if ((count != 3 && count != 4) || !range(1, -256, 256) || !range(2, -256, 256)) return false;
     return ((atoi(tokens[1]) == 0) != (atoi(tokens[2]) == 0)) && (count == 3 || range(3, 1, 255));

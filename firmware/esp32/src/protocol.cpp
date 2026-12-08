@@ -556,6 +556,15 @@ bool executeCommand(const String &line, SwitchController &controller, String &er
     return true;
   }
 
+  if (line.startsWith("DRAG ")) {
+    const char *directions = line.c_str() + 5;
+    if (!validDragDirections(directions)) {
+      error = "invalid drag";
+      return false;
+    }
+    return controller.dragStroke(directions) || failControllerInput(error);
+  }
+
   if (line.startsWith("L ")) {
     int dx = 0;
     int dy = 0;

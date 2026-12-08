@@ -16,6 +16,7 @@
       document.documentElement.dataset.platform = window.friendMakerWindow?.platform ?? "browser";
     </script>
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/drawingEditor.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -274,6 +275,8 @@
               <label>
                 <span>色阶数量</span>
                 <select id="color-count-select">
+                  <option value="4">4 色</option>
+                  <option value="6">6 色</option>
                   <option value="8">8 色</option>
                   <option value="9">9 色</option>
                   <option value="16">16 色</option>
@@ -284,6 +287,10 @@
                   <option value="84">84 色</option>
                   <option value="128">128 色</option>
                 </select>
+              </label>
+              <label class="checkbox-card">
+                <input id="continuous-stroke" type="checkbox">
+                <span class="checkbox-copy"><strong>S3 离线连笔</strong><small>持续按住画笔，沿相邻同色区域转弯。上传需新版 S3 固件。</small></span>
               </label>
             </div>
 
@@ -453,9 +460,15 @@
 
           <div class="preview-column">
             <section class="panel panel-preview">
-              <div class="panel-head">
-                <h2>预览</h2>
-                <p>像素预览、模板裁剪和统计。</p>
+              <div class="panel-head playback-header">
+                <div>
+                  <h2>预览</h2>
+                  <p>像素预览、模板裁剪和统计。</p>
+                </div>
+                <div class="action-row slim">
+                  <button id="edit-drawing" type="button" class="ghost" disabled>编辑图纸</button>
+                  <button id="play-drawing" type="button" class="ghost" disabled>绘画模拟</button>
+                </div>
               </div>
 
               <div class="preview-tools">

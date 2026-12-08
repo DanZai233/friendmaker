@@ -214,6 +214,16 @@ bool SwitchController::pressButton(ControllerButton button) {
   return transport_.pressButton(button, buttonPressMs_, inputDelayMs_);
 }
 
+bool validDragDirections(const char *directions) {
+  const size_t length = strlen(directions);
+  return length > 0 && length <= 60 && strspn(directions, "LRUD") == length;
+}
+
+bool SwitchController::dragStroke(const char *directions) {
+  waitUntilReady();
+  return transport_.dragStroke(directions, buttonPressMs_, inputDelayMs_);
+}
+
 bool SwitchController::holdButton(ControllerButton button, uint16_t holdMs) {
   waitUntilReady();
   return transport_.pressButton(button, holdMs, inputDelayMs_);

@@ -41,8 +41,8 @@ uint8_t hat(uint32_t mask) {
 }
 }
 
-UsbController::UsbController(Check canStartInput, Check canContinueInput)
-    : canStartInput_(canStartInput), canContinueInput_(canContinueInput) {}
+UsbController::UsbController(Check canStartInput, Check canContinueInput, Check isPaused)
+    : canStartInput_(canStartInput), canContinueInput_(canContinueInput), isPaused_(isPaused) {}
 
 void UsbController::begin() {
   if (native_) {
@@ -92,27 +92,48 @@ bool UsbController::neutral() {
   return apply(GamepadInput{});
 }
 
+bool UsbController::waitForInput(uint16_t duration) {
+  const uint32_t start = millis();
+  while (millis() - start < duration) {
+    service();
+    if (!canContinueInput_()) return false;
+    delay(1);
+  }
+  return canContinueInput_();
+}
+
 bool UsbController::hold(const GamepadInput &input, uint16_t holdMs, uint16_t settleMs) {
   if (!canStartInput_() || !apply(input)) return false;
-  const uint32_t start = millis();
-  bool ok = true;
-  while (millis() - start < holdMs) {
-    service();
-    if (!canContinueInput_() || !mounted()) {
+  const bool ok = waitForInput(holdMs);
+  return neutral() && ok && waitForInput(settleMs);
+}
+
+bool UsbController::dragStroke(const char *directions, uint16_t holdMs, uint16_t settleMs) {
+  GamepadInput pen;
+  pen.buttons = controllerButtonMask(ControllerButton::A);
+  const auto lowerPen = [&]() {
+    return canStartInput_() && apply(pen) && waitForInput(holdMs);
+  };
+  bool ok = lowerPen();
+  for (const char *step = directions; ok && *step; ++step) {
+    if (isPaused_() && (!neutral() || !lowerPen())) {
       ok = false;
       break;
     }
-    delay(1);
+    ControllerButton direction;
+    switch (*step) {
+      case 'L': direction = ControllerButton::DpadLeft; break;
+      case 'R': direction = ControllerButton::DpadRight; break;
+      case 'U': direction = ControllerButton::DpadUp; break;
+      case 'D': direction = ControllerButton::DpadDown; break;
+      default: ok = false; continue;
+    }
+    GamepadInput moving = pen;
+    moving.buttons |= controllerButtonMask(direction);
+    ok = apply(moving) && waitForInput(holdMs);
+    if (ok && step[1]) ok = apply(pen) && waitForInput(settleMs);
   }
-  if (!neutral() || !ok) return false;
-
-  const uint32_t released = millis();
-  while (millis() - released < settleMs) {
-    service();
-    if (!canContinueInput_() || !mounted()) return false;
-    delay(1);
-  }
-  return true;
+  return neutral() && ok && waitForInput(settleMs);
 }
 
 bool UsbController::apply(const GamepadInput &input) {

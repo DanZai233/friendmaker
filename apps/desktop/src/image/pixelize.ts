@@ -46,6 +46,7 @@ export async function pixelizeImage(
     imageOffsetYPercent?: number;
     removeBackground?: boolean;
     drawingMask?: DrawingMask | null;
+    edits?: unknown;
   },
 ): Promise<PixelizationResult> {
   const grid = createBrushGrid(profile);
@@ -71,5 +72,5 @@ export async function pixelizeImage(
   const maskedImage = applyDrawingMask(resizedImage, options?.drawingMask ?? null);
   const drawingMaskCoverageMap = createDrawingMaskCoverageMap(options?.drawingMask ?? null, grid);
 
-  return pixelizeRaster(maskedImage, profile, drawingMaskCoverageMap);
+  return pixelizeRaster(maskedImage, profile, drawingMaskCoverageMap, options?.edits);
 }
