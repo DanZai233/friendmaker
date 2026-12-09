@@ -19,7 +19,7 @@
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
     "dist:mac": "npm run build && electron-builder --mac",
-    "dist:mac:s3": "npm run build:s3-web && node scripts/prepare-s3-release.mjs && npm run build && electron-builder --config electron-builder.s3.cjs --mac dmg --arm64 --publish never",
+    "dist:mac:s3": "npm run build:s3-web && node scripts/prepare-s3-release.mjs && npm run build && node scripts/package-s3-mac.mjs",
     "dist:win": "npm run dist:win:x64",
     "dist:win:x64": "npm run build && electron-builder --win --x64",
     "postinstall": "patch-package && electron-builder install-app-deps"

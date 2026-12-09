@@ -33,6 +33,6 @@ module.exports = {
     forceCodeSigning: false,
     hardenedRuntime: false,
     notarize: false,
-    target: ["dmg"],
+    target: ["dir"],
   },
 };
