@@ -4,6 +4,18 @@
 
 Friend Maker S3 turns an **ESP32-S3 N16R8** into a wired USB controller for Nintendo Switch 2. Use it to draw images in *Tomodachi Life: Living the Dream*, or use your phone as a spare controller for local multiplayer games that accept a wired controller. After setup, the ESP32-S3 talks to the console over USB and to your phone or Mac over local Wi-Fi. You can leave the computer off during play or while a saved drawing runs.
 
+## Screenshots
+
+These screenshots show the running Mac app and the controller view bundled in the S3 firmware, using a sample image and demo device data.
+
+**Mac drawing workspace**
+
+![Mac workspace showing a sunset drawing preview, drawing progress, and storage on the S3](docs/media/s3/drawing-workspace.png)
+
+**Phone controller with a customized landscape layout**
+
+![Landscape phone controller with two sticks, touch buttons, and Join with L + R](docs/media/s3/virtual-controller.png)
+
 ## What you need
 
 | Item | Purpose |
