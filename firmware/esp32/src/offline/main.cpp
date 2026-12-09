@@ -566,6 +566,10 @@ void setup() {
   const char *headers[] = {kKeyHeader};
   server.collectHeaders(headers, 1);
   server.on("/", HTTP_GET, serveHome);
+  server.on("/locale.js", HTTP_GET, []() {
+    server.sendHeader("Cache-Control", "no-store");
+    server.send_P(200, "text/javascript; charset=utf-8", kS3LocaleScript, kS3LocaleScriptLength);
+  });
   server.on("/drawing.js", HTTP_GET, []() {
     server.sendHeader("Cache-Control", "no-store");
     server.send_P(200, "text/javascript; charset=utf-8", kS3DrawingScript, sizeof(kS3DrawingScript) - 1);

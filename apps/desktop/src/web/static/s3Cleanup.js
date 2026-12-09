@@ -80,6 +80,7 @@ export function showCleanup(getJobs, perform, { issue, pendingSize } = {}) {
       const size = document.createElement("small");
       checkbox.type = "checkbox";
       checkbox.value = name;
+      filename.dataset.i18nIgnore = "";
       filename.textContent = name;
       size.textContent = Number.isSafeInteger(job.sizeBytes) ? formatBytes(job.sizeBytes) : "";
       row.append(checkbox, filename, size);

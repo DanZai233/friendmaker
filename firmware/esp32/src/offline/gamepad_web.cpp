@@ -11,6 +11,9 @@
 #include "gamepad_tls.h"
 #include "runner.h"
 
+extern const char kS3LocaleScript[];
+extern const size_t kS3LocaleScriptLength;
+
 namespace {
 constexpr char kKeyHeader[] = "X-FriendMaker-Key";
 std::mutex keyLock;
@@ -160,6 +163,11 @@ void registerRoutes(httpd_handle_t server) {
   setupRoute(server, "/", HTTP_GET, html);
   setupRoute(server, "/gamepad", HTTP_GET, html);
   setupRoute(server, "/gamepad.js", HTTP_GET, javascript);
+  setupRoute(server, "/locale.js", HTTP_GET, [](httpd_req_t *request) {
+    httpd_resp_set_type(request, "text/javascript; charset=utf-8");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    return httpd_resp_send(request, kS3LocaleScript, kS3LocaleScriptLength);
+  });
   setupRoute(server, "/trust.cer", HTTP_GET, certificate);
   setupRoute(server, "/mode", HTTP_POST, changeMode);
   setupRoute(server, "/input", HTTP_GET, input, true);

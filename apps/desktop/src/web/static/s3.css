@@ -57,6 +57,7 @@ html[data-platform=darwin] .topbar { padding-left: 5.35rem; }
 .topbar nav { display: flex; align-items: center; gap: .2rem; -webkit-app-region: no-drag; }
 .topbar nav button { border-color: transparent; background: transparent; min-height: 2.25rem; }
 .topbar nav [aria-current=page] { background: var(--soft); color: var(--primary); }
+.topbar .language-select { -webkit-app-region: no-drag; }
 
 .shell { max-width: 1480px; padding: clamp(1rem, 2vw, 1.8rem); margin: 0 auto; }
 .studio-grid { display: grid; grid-template-columns: minmax(232px, 270px) minmax(0, 1fr); gap: 1rem; align-items: start; }

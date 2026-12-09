@@ -2386,6 +2386,7 @@ async function handleDiscovery(response: ServerResponse): Promise<void> {
 
 const s3Assets = new Set([
   "s3.css", "s3.js", "s3Status.js", "s3Cleanup.js", "drawingEditor.css", "drawingEditor.js", "drawingPlayback.js",
+  "vendor/i18next.min.js", "i18n-runtime.js", "i18n-templates.js", "s3I18n.js",
 ]);
 
 async function handleS3Request(request: IncomingMessage, response: ServerResponse, pathname: string,

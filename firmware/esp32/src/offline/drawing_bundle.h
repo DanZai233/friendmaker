@@ -312,7 +312,7 @@ All rights reserved. (MIT Licensed)
         <button type="button" data-cancel autofocus>\u53D6\u6D88</button>
         <button type="submit" class="danger" data-delete>\u5220\u9664\u6240\u9009\u56FE\u7EB8</button>
       </div>
-    </form>`;let d=t=>o.querySelector(`[data-${t}]`),f=d("files"),$=d("result"),B=d("cancel"),x=d("delete"),v=o.querySelector("form"),l=!1,b=!1,m;d("instructions").textContent=s?`${z(r)} \u672C\u6B21\u4E0A\u4F20 ${h(i)}\uFF0C\u8BF7\u52FE\u9009\u8981\u5220\u9664\u7684\u56FE\u7EB8\u3002`:"\u52FE\u9009\u8981\u4ECE S3 \u5220\u9664\u7684\u56FE\u7EB8\u3002";function S(){return[...f.querySelectorAll("input[type=checkbox]")]}function w(){return S().filter(t=>t.checked).map(t=>m.get(t.value))}function p(){let t=w(),u=t.reduce((c,g)=>c+(g.sizeBytes??0),0),a=t.every(c=>Number.isSafeInteger(c.sizeBytes))&&t.length?` \xB7 \u811A\u672C\u5171 ${h(u)}`:"";d("selected").textContent=`\u5DF2\u9009 ${t.length} \u5F20${a}`,s&&(x.textContent=!t.length&&b?"\u91CD\u8BD5\u4E0A\u4F20":"\u5220\u9664\u6240\u9009\u5E76\u91CD\u8BD5\u4E0A\u4F20"),x.disabled=l||!t.length&&!b,B.disabled=l;for(let c of S())c.disabled=l}function C(){m=new Map(e().map(t=>[t.name,t])),f.replaceChildren(),m.size||(f.textContent="\u677F\u5185\u6CA1\u6709\u53EF\u6E05\u7406\u7684\u56FE\u7EB8\u3002");for(let[t,u]of m){let a=document.createElement("label"),c=document.createElement("input"),g=document.createElement("span"),M=document.createElement("small");c.type="checkbox",c.value=t,g.textContent=t,M.textContent=Number.isSafeInteger(u.sizeBytes)?h(u.sizeBytes):"",a.append(c,g,M),f.append(a)}p()}v.onchange=p,v.onsubmit=async t=>{if(t.preventDefault(),l||x.disabled)return;let u=w().map(a=>a.name);l=!0,$.textContent=u.length?"\u6B63\u5728\u5220\u9664\u6240\u9009\u56FE\u7EB8\u2026":"\u6B63\u5728\u91CD\u8BD5\u4E0A\u4F20\u2026",p();try{await n(u),o.close()}catch(a){b=s&&!k(a),$.textContent=a.message,C()}finally{l=!1,p()}},o.oncancel=t=>{l&&t.preventDefault()},B.onclick=()=>o.close(),o.onclose=()=>o.remove(),C(),document.body.append(o),o.showModal()}return J(F);})();
+    </form>`;let d=t=>o.querySelector(`[data-${t}]`),m=d("files"),$=d("result"),B=d("cancel"),x=d("delete"),v=o.querySelector("form"),l=!1,b=!1,p;d("instructions").textContent=s?`${z(r)} \u672C\u6B21\u4E0A\u4F20 ${h(i)}\uFF0C\u8BF7\u52FE\u9009\u8981\u5220\u9664\u7684\u56FE\u7EB8\u3002`:"\u52FE\u9009\u8981\u4ECE S3 \u5220\u9664\u7684\u56FE\u7EB8\u3002";function S(){return[...m.querySelectorAll("input[type=checkbox]")]}function w(){return S().filter(t=>t.checked).map(t=>p.get(t.value))}function g(){let t=w(),u=t.reduce((c,f)=>c+(f.sizeBytes??0),0),a=t.every(c=>Number.isSafeInteger(c.sizeBytes))&&t.length?` \xB7 \u811A\u672C\u5171 ${h(u)}`:"";d("selected").textContent=`\u5DF2\u9009 ${t.length} \u5F20${a}`,s&&(x.textContent=!t.length&&b?"\u91CD\u8BD5\u4E0A\u4F20":"\u5220\u9664\u6240\u9009\u5E76\u91CD\u8BD5\u4E0A\u4F20"),x.disabled=l||!t.length&&!b,B.disabled=l;for(let c of S())c.disabled=l}function C(){p=new Map(e().map(t=>[t.name,t])),m.replaceChildren(),p.size||(m.textContent="\u677F\u5185\u6CA1\u6709\u53EF\u6E05\u7406\u7684\u56FE\u7EB8\u3002");for(let[t,u]of p){let a=document.createElement("label"),c=document.createElement("input"),f=document.createElement("span"),M=document.createElement("small");c.type="checkbox",c.value=t,f.dataset.i18nIgnore="",f.textContent=t,M.textContent=Number.isSafeInteger(u.sizeBytes)?h(u.sizeBytes):"",a.append(c,f,M),m.append(a)}g()}v.onchange=g,v.onsubmit=async t=>{if(t.preventDefault(),l||x.disabled)return;let u=w().map(a=>a.name);l=!0,$.textContent=u.length?"\u6B63\u5728\u5220\u9664\u6240\u9009\u56FE\u7EB8\u2026":"\u6B63\u5728\u91CD\u8BD5\u4E0A\u4F20\u2026",g();try{await n(u),o.close()}catch(a){b=s&&!k(a),$.textContent=a.message,C()}finally{l=!1,g()}},o.oncancel=t=>{l&&t.preventDefault()},B.onclick=()=>o.close(),o.onclose=()=>o.remove(),C(),document.body.append(o),o.showModal()}return J(F);})();
 )S3Drawing";
 const char kS3DrawingEditorCss[] PROGMEM = R"S3Css(.drawing-editor {
   width: min(64rem, calc(100% - 1rem));
@@ -365,3 +365,753 @@ const char kS3DrawingEditorCss[] PROGMEM = R"S3Css(.drawing-editor {
   .editor-colors { max-height: 8rem; }
 }
 )S3Css";
+extern const char kS3LocaleScript[] PROGMEM = R"S3Locale(/*
+The MIT License (MIT)
+
+Copyright (c) 2011-present i18next
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+!function(e,t){"object"==typeof exports&&"undefined"!=typeof module?module.exports=t():"function"==typeof define&&define.amd?define(t):(e="undefined"!=typeof globalThis?globalThis:e||self).i18next=t()}(this,function(){"use strict";const e=e=>"string"==typeof e,t=()=>{let e,t;const s=new Promise((s,i)=>{e=s,t=i});return s.resolve=e,s.reject=t,s},s=e=>null==e?"":String(e),i=t=>e(t)&&/^[A-Za-z0-9_@.-]{1,128}$/.test(t)&&!t.includes("..")&&!["__proto__","constructor","prototype"].includes(t),o=e=>e?.callbackApi??e?.constructor?.callbackApi,n=/###/g,a=e=>e&&e.includes("###")?e.replace(n,"."):e,r=t=>!t||e(t),l=(t,s,i)=>{const o=e(s)?s.split("."):s;let n=0;for(;n<o.length-1;){if(r(t))return{};const e=a(o[n]);!t[e]&&i&&(t[e]=new i),t=Object.prototype.hasOwnProperty.call(t,e)?t[e]:{},++n}return r(t)?{}:{obj:t,k:a(o[n])}},c=(e,t,s)=>{const{obj:i,k:o}=l(e,t,Object);if(void 0!==i||1===t.length)return void(i[o]=s);let n=t[t.length-1],a=t.slice(0,t.length-1),r=l(e,a,Object);for(;void 0===r.obj&&a.length;)n=`${a[a.length-1]}.${n}`,a=a.slice(0,a.length-1),r=l(e,a,Object),r?.obj&&void 0!==r.obj[`${r.k}.${n}`]&&(r.obj=void 0);r.obj[`${r.k}.${n}`]=s},h=(e,t)=>{const{obj:s,k:i}=l(e,t);if(s&&Object.prototype.hasOwnProperty.call(s,i))return s[i]},u=(t,s,i)=>{for(const o in s)"__proto__"!==o&&"constructor"!==o&&(Object.prototype.hasOwnProperty.call(t,o)?e(t[o])||t[o]instanceof String||e(s[o])||s[o]instanceof String?i&&(t[o]=s[o]):u(t[o],s[o],i):t[o]=s[o]);return t},p=e=>e.replace(/[\-\[\]\/\{\}\(\)\*\+\?\.\\\^\$\|]/g,"\\$&"),g={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;","/":"&#x2F;"},d=t=>e(t)?t.replace(/[&<>"'\/]/g,e=>g[e]):t;const f=[" ",",","?","!",";"],m=new class{constructor(e){this.capacity=e,this.regExpMap=new Map,this.regExpQueue=[]}getRegExp(e){const t=this.regExpMap.get(e);if(void 0!==t)return t;const s=new RegExp(e);return this.regExpQueue.length===this.capacity&&this.regExpMap.delete(this.regExpQueue.shift()),this.regExpMap.set(e,s),this.regExpQueue.push(e),s}}(20),y=(e,t,s=".")=>{if(!e)return;if(e[t]){if(!Object.prototype.hasOwnProperty.call(e,t))return;return e[t]}const i=t.split(s);let o=e;for(let e=0;e<i.length;){if(!o||"object"!=typeof o)return;let t,n="";for(let a=e;a<i.length;++a)if(a!==e&&(n+=s),n+=i[a],t=o[n],"function"!=typeof t&&"__proto__"!==n||Object.prototype.hasOwnProperty.call(o,n)||(t=void 0),void 0!==t){if(["string","number","boolean"].includes(typeof t)&&a<i.length-1)continue;e+=a-e+1;break}o=t}return o},b=e=>e?.replace(/_/g,"-"),v={type:"logger",log(e){this.output("log",e)},warn(e){this.output("warn",e)},error(e){this.output("error",e)},output(e,t){console?.[e]?.apply?.(console,t)}};class k{constructor(e,t={}){this.init(e,t)}init(e,t={}){this.prefix=t.prefix||"i18next:",this.logger=e||v,this.options=t,this.debug=t.debug,this.seen=new Set}log(...e){return this.forward(e,"log","",!0)}warn(...e){return this.forward(e,"warn","",!0)}error(...e){return this.forward(e,"error","")}deprecate(...e){return this.forward(e,"warn","WARNING DEPRECATED: ",!0)}once(e,t,...s){return!this.debug||this.seen.has(e)||this.seen.size>=1e3?null:(this.seen.add(e),this[t](...s))}forward(t,s,i,o){return o&&!this.debug?null:(t=t.map(t=>e(t)?t.replace(/[\r\n\x00-\x1F\x7F]/g," "):t),e(t[0])&&(t[0]=`${i}${this.prefix} ${t[0]}`),this.logger[s](t))}create(e){return new k(this.logger,{prefix:`${this.prefix}:${e}:`,...this.options})}clone(e){return(e=e||this.options).prefix=e.prefix||this.prefix,new k(this.logger,e)}}var x=new k;class S{constructor(){this.observers={}}on(e,t){return e.split(" ").forEach(e=>{this.observers[e]||(this.observers[e]=new Map);const s=this.observers[e].get(t)||0;this.observers[e].set(t,s+1)}),this}off(e,t){("string"==typeof e?e.split(" "):[e]).forEach(e=>{this.observers[e]&&(t?this.observers[e].delete(t):delete this.observers[e])})}once(e,t){const s=(...i)=>{t(...i),this.off(e,s)};return this.on(e,s),this}emit(e,...t){if(this.observers[e]){Array.from(this.observers[e].entries()).forEach(([e,s])=>{for(let i=0;i<s;i++)e(...t)})}if(this.observers["*"]){Array.from(this.observers["*"].entries()).forEach(([s,i])=>{for(let o=0;o<i;o++)s(e,...t)})}}}const L=new WeakSet;class w extends S{constructor(e,t={ns:["translation"],defaultNS:"translation"}){super(),this.data=e||{},this.options=t,this.logger=x.create("resourceStore"),void 0===this.options.keySeparator&&(this.options.keySeparator="."),void 0===this.options.ignoreJSONStructure&&(this.options.ignoreJSONStructure=!0)}addNamespaces(e){this.options.ns.includes(e)||this.options.ns.push(e)}removeNamespaces(e){const t=this.options.ns.indexOf(e);t>-1&&this.options.ns.splice(t,1)}deprecateDottedLng(e){this.logger.once(e,"deprecate",`${e}: a dotted language ('en.translation.key') that carries the namespace and key is removed in v27; pass language, namespace and key as separate arguments`)}getResource(t,s,i,o={}){const n=void 0!==o.keySeparator?o.keySeparator:this.options.keySeparator,a=void 0!==o.ignoreJSONStructure?o.ignoreJSONStructure:this.options.ignoreJSONStructure;let r;t.includes(".")?(this.deprecateDottedLng("getResource"),r=t.split(".")):(r=[t,s],i&&(Array.isArray(i)?r.push(...i):e(i)&&n?r.push(...i.split(n)):r.push(i)));const l=h(this.data,r);return null!=l||s||i||!t.includes(".")||(t=r[0],s=r[1],i=r.slice(2).join(".")),null==l&&a&&e(i)?y(this.data?.[t]?.[s],i,n):l}addResource(e,t,s,i,o={silent:!1}){const n=void 0!==o.keySeparator?o.keySeparator:this.options.keySeparator;let a=[e,t];s&&(a=a.concat(n?s.split(n):s)),e.includes(".")&&(this.deprecateDottedLng("addResource"),a=e.split("."),i=t,t=a[1]),this.addNamespaces(t),c(this.data,a,i),o.silent||this.emit("added",e,t,s,i)}addResources(t,s,i,o={silent:!1}){for(const o in i)(e(i[o])||Array.isArray(i[o]))&&this.addResource(t,s,o,i[o],{silent:!0});o.silent||this.emit("added",t,s,i)}addResourceBundle(e,t,s,i,o,n={silent:!1,skipCopy:!1}){let a=[e,t];e.includes(".")&&(this.deprecateDottedLng("addResourceBundle"),a=e.split("."),i=s,s=t,t=a[1]),this.addNamespaces(t);let r=h(this.data,a)||{};n.skipCopy||(s=JSON.parse(JSON.stringify(s))),i?u(r,s,o):r={...r,...s},c(this.data,a,r),n.silent||this.emit("added",e,t,s)}removeResourceBundle(e,t){this.hasResourceBundle(e,t)&&delete this.data[e][t],this.removeNamespaces(t),this.emit("removed",e,t)}hasResourceBundle(e,t){return void 0!==this.getResource(e,t)}getResourceBundle(e,t){return t||(t=this.options.defaultNS),this.getResource(e,t)}getDataByLanguage(e){return this.data[e]}hasLanguageSomeTranslations(e){const t=this.getDataByLanguage(e);return!!(t&&Object.keys(t)||[]).find(e=>{const s=t[e];return!!L.has(s)||!(!s||0===Object.keys(s).length)&&("object"==typeof s&&L.add(s),!0)})}toJSON(){return this.data}}var $={processors:{},addPostProcessor(e){this.processors[e.name]=e},handle(e,t,s,i,o){return e.forEach(e=>{t=this.processors[e]?.process(t,s,i,o)??t}),t}};const C=Symbol("i18next/PATH_KEY");function O(e,t){const{[C]:s}=e(function(){const e=[],t=Object.create(null);let s;return t.get=(i,o)=>(s?.revoke?.(),o===C?e:(e.push(o),s=Proxy.revocable(i,t),s.proxy)),Proxy.revocable(Object.create(null),t).proxy}()),i=t?.keySeparator??".",o=t?.nsSeparator??":",n="strict"===t?.enableSelector;if(s.length>1&&o){const e=t?.ns,a=n?Array.isArray(e)?e:e?[e]:null:Array.isArray(e)?e:null;if(a){if((n?a:a.length>1?a.slice(1):[]).includes(s[0]))return`${s[0]}${o}${s.slice(1).join(i)}`}}return s.join(i)}const R=t=>!e(t)&&"boolean"!=typeof t&&"number"!=typeof t;class P extends S{constructor(e,t={}){var s,i;super(),s=e,i=this,["resourceStore","languageUtils","pluralResolver","interpolator","backendConnector","i18nFormat","utils","ownPostProcessors"].forEach(e=>{s[e]&&(i[e]=s[e])}),this.options=t,void 0===this.options.keySeparator&&(this.options.keySeparator="."),this.logger=x.create("translator"),this.checkedLoadedFor={}}changeLanguage(e){e&&(this.language=e)}exists(e,t={interpolation:{}}){const s={...t};if(null==e)return!1;const i=this.resolve(e,s);if(void 0===i?.res)return!1;const o=R(i.res);return!1!==s.returnObjects||!o}extractFromKey(t,s){let i=void 0!==s.nsSeparator?s.nsSeparator:this.options.nsSeparator;void 0===i&&(i=":");const o=void 0!==s.keySeparator?s.keySeparator:this.options.keySeparator;let n=s.ns||this.options.defaultNS||[];const a=i&&t.includes(i),r=!(this.options.userDefinedKeySeparator||s.keySeparator||this.options.userDefinedNsSeparator||s.nsSeparator||((e,t,s)=>{t=t||"",s=s||"";const i=f.filter(e=>!t.includes(e)&&!s.includes(e));if(0===i.length)return!0;const o=m.getRegExp(`(${i.map(e=>"?"===e?"\\?":e).join("|")})`);let n=!o.test(e);if(!n){const t=e.indexOf(s);t>0&&!o.test(e.substring(0,t))&&(n=!0)}return n})(t,i,o));if(a&&!r){const s=t.match(this.interpolator.nestingRegexp);if(s&&s.length>0)return{key:t,namespaces:e(n)?[n]:n};const a=t.split(i);(i!==o||i===o&&this.options.ns.includes(a[0]))&&(n=a.shift()),t=a.join(o)}return{key:t,namespaces:e(n)?[n]:n}}translate(t,s,i){let o="object"==typeof s?{...s}:s;if("object"!=typeof o&&this.options.overloadTranslationOptionHandler&&(o=this.options.overloadTranslationOptionHandler(arguments)),"object"==typeof o&&(o={...o}),o||(o={}),null==t)return"";"function"==typeof t&&(t=O(t,{...this.options,...o})),Array.isArray(t)||(t=[String(t)]),t=t.map(e=>"function"==typeof e?O(e,{...this.options,...o}):String(e));const n=void 0!==o.returnDetails?o.returnDetails:this.options.returnDetails,a=void 0!==o.keySeparator?o.keySeparator:this.options.keySeparator,{key:r,namespaces:l}=this.extractFromKey(t[t.length-1],o),c=l[l.length-1];let h=void 0!==o.nsSeparator?o.nsSeparator:this.options.nsSeparator;void 0===h&&(h=":");const u=o.lng||this.language,p=o.appendNamespaceToCIMode||this.options.appendNamespaceToCIMode;if("cimode"===u?.toLowerCase())return p?n?{res:`${c}${h}${r}`,usedKey:r,exactUsedKey:r,usedLng:u,usedNS:c,usedParams:this.getUsedParamsDetails(o)}:`${c}${h}${r}`:n?{res:r,usedKey:r,exactUsedKey:r,usedLng:u,usedNS:c,usedParams:this.getUsedParamsDetails(o)}:r;const g=this.resolve(t,o);let d=g?.res;const f=g?.usedKey||r,m=g?.exactUsedKey||r,y=void 0!==o.joinArrays?o.joinArrays:this.options.joinArrays,b=!this.i18nFormat||this.i18nFormat.handleAsObject,v=void 0!==o.count&&!e(o.count),k=P.hasDefaultValue(o),x=v?this.pluralResolver.getSuffix(u,o.count,o):"",S=o.ordinal&&v?this.pluralResolver.getSuffix(u,o.count,{ordinal:!1}):"",L=v&&!o.ordinal&&0===o.count,w=L&&o[`defaultValue${this.options.pluralSeparator}zero`]||o[`defaultValue${x}`]||o[`defaultValue${S}`]||o.defaultValue;let $=d;b&&!d&&k&&($=w);const C=R($),j=Object.prototype.toString.apply($);if(!(b&&$&&C)||["[object Number]","[object Function]","[object RegExp]"].includes(j)||e(y)&&Array.isArray($))if(b&&e(y)&&Array.isArray(d))d=d.join(y),d&&(d=this.extendTranslation(d,t,o,g,i));else{let e=!1,s=!1;!this.isValidLookup(d)&&k&&(e=!0,d=w),this.isValidLookup(d)||(s=!0,d=r);const n=(o.missingKeyNoValueFallbackToKey||this.options.missingKeyNoValueFallbackToKey)&&s?void 0:d,l=k&&w!==d&&this.options.updateMissing;if(s||e||l){if(this.logger.log(l?"updateKey":"missingKey",u,c,v&&!l?`${r}${this.pluralResolver.getSuffix(u,o.count,o)}`:r,l?w:d),a){const e=this.resolve(r,{...o,keySeparator:!1});e&&e.res&&this.logger.warn("Seems the loaded translations were in flat JSON format instead of nested. Either set keySeparator: false on init or make sure your translations are published in nested format.")}let e=[];const t=this.languageUtils.getFallbackCodes(this.options.fallbackLng,o.lng||this.language);if("fallback"===this.options.saveMissingTo&&t&&t[0])for(let s=0;s<t.length;s++)e.push(t[s]);else"all"===this.options.saveMissingTo?e=this.languageUtils.toResolveHierarchy(o.lng||this.language):e.push(o.lng||this.language);const s=(e,t,s)=>{const i=k&&s!==d?s:n;this.options.missingKeyHandler?this.options.missingKeyHandler(e,c,t,i,l,o):this.backendConnector?.saveMissing&&this.backendConnector.saveMissing(e,c,t,i,l,o,void 0,this.utils?.hasLoadedNamespace),this.emit("missingKey",e,c,t,d)};this.options.saveMissing&&(this.options.saveMissingPlurals&&v?e.forEach(e=>{const t=this.pluralResolver.getSuffixes(e,o);L&&o[`defaultValue${this.options.pluralSeparator}zero`]&&!t.includes(`${this.options.pluralSeparator}zero`)&&t.push(`${this.options.pluralSeparator}zero`),t.forEach(t=>{s([e],r+t,o[`defaultValue${t}`]||w)})}):s(e,r,w))}d=this.extendTranslation(d,t,o,g,i),s&&d===r&&this.options.appendNamespaceToMissingKey&&(d=`${c}${h}${r}`),(s||e)&&this.options.parseMissingKeyHandler&&(d=this.options.parseMissingKeyHandler(this.options.appendNamespaceToMissingKey?`${c}${h}${r}`:r,e?d:void 0,o))}else{if(!o.returnObjects&&!this.options.returnObjects){this.options.returnedObjectHandler||(this.logger.warn("accessing an object - but returnObjects options is not enabled!"),this.logger.once("returnedObject","deprecate","accessing an object without returnObjects returns a sentence about it today; from v27 t() returns the key, as for a missing key (returnedObjectHandler can keep today's text)"));const e=this.options.returnedObjectHandler?this.options.returnedObjectHandler(f,$,{...o,ns:l}):`key '${r} (${this.language})' returned an object instead of string.`;return n?(g.res=e,g.usedParams=this.getUsedParamsDetails(o),g):e}if(a){const e=Array.isArray($),t=e?[]:{},s=e?m:f;for(const e in $)if(Object.prototype.hasOwnProperty.call($,e)){const i=`${s}${a}${e}`;t[e]=k&&!d?this.translate(i,{...o,defaultValue:R(w)?w[e]:void 0,joinArrays:!1,ns:l}):this.translate(i,{...o,joinArrays:!1,ns:l}),t[e]===i&&(t[e]=$[e])}d=t}}return n?(g.res=d,g.usedParams=this.getUsedParamsDetails(o),g):d}extendTranslation(t,s,i,o,n){if(this.i18nFormat?.parse)t=this.i18nFormat.parse(t,{...this.options.interpolation.defaultVariables,...i},i.lng||this.language||o.usedLng,o.usedNS,o.usedKey,{resolved:o});else if(!i.skipInterpolation){i.interpolation&&this.interpolator.init({...i,interpolation:{...this.options.interpolation,...i.interpolation}});const a=e(t)&&(void 0!==i?.interpolation?.skipOnVariables?i.interpolation.skipOnVariables:this.options.interpolation.skipOnVariables);let r;if(a){const e=t.match(this.interpolator.nestingRegexp);r=e&&e.length}let l=i.replace&&!e(i.replace)?i.replace:i;if(this.options.interpolation.defaultVariables&&(l={...this.options.interpolation.defaultVariables,...l}),t=this.interpolator.interpolate(t,l,i.lng||this.language||o.usedLng,i),a){const e=t.match(this.interpolator.nestingRegexp);r<(e&&e.length)&&(i.nest=!1)}!i.lng&&o&&o.res&&(i.lng=this.language||o.usedLng),!1!==i.nest&&(t=this.interpolator.nest(t,(...e)=>n?.[0]!==e[0]||i.context?this.translate(...e,s):(this.logger.warn(`It seems you are nesting recursively key: ${e[0]} in key: ${s[0]}`),null),i)),i.interpolation&&this.interpolator.reset()}const a=i.postProcess||this.options.postProcess,r=e(a)?[a]:a;return null!=t&&r?.length&&!1!==i.applyPostProcessor&&(r.forEach(e=>{this.logger.debug&&$.processors[e]&&this.ownPostProcessors&&!this.ownPostProcessors.has(e)&&this.logger.once(e,"deprecate",`postProcess: '${e}' was registered with use() on another i18next instance; from v27 post-processors are per instance, so call use() with it on this instance too`)}),t=$.handle(r,t,s,this.options&&this.options.postProcessPassResolved?{i18nResolved:{...o,usedParams:this.getUsedParamsDetails(i)},...i}:i,this)),t}resolve(t,s={}){let i,o,n,a,r;return e(t)&&(t=[t]),Array.isArray(t)&&(t=t.map(e=>"function"==typeof e?O(e,{...this.options,...s}):e)),t.forEach(t=>{if(this.isValidLookup(i))return;const l=this.extractFromKey(t,s),c=l.key;o=c;let h=l.namespaces;this.options.fallbackNS&&(h=h.concat(this.options.fallbackNS));const u=void 0!==s.count&&!e(s.count),p=u&&!s.ordinal&&0===s.count,g=void 0!==s.context&&(e(s.context)||"number"==typeof s.context)&&""!==s.context,d=s.lngs?s.lngs:this.languageUtils.toResolveHierarchy(s.lng||this.language,s.fallbackLng);h.forEach(e=>{this.isValidLookup(i)||(r=e,this.checkedLoadedFor[`${d[0]}-${e}`]||!this.utils?.hasLoadedNamespace||this.utils?.hasLoadedNamespace(r)||(this.checkedLoadedFor[`${d[0]}-${e}`]=!0,this.logger.warn(`key "${o}" for languages "${d.join(", ")}" won't get resolved as namespace "${r}" was not yet loaded`,"This means something IS WRONG in your setup. You access the t function before i18next.init / i18next.loadNamespace / i18next.changeLanguage was done. Wait for the callback or Promise to resolve before accessing it!!!")),d.forEach(t=>{if(this.isValidLookup(i))return;a=t;const o=[c];if(this.i18nFormat?.addLookupKeys)this.i18nFormat.addLookupKeys(o,c,t,e,s);else{let e;u&&(e=this.pluralResolver.getSuffix(t,s.count,s));const i=`${this.options.pluralSeparator}zero`,n=`${this.options.pluralSeparator}ordinal${this.options.pluralSeparator}`;if(u&&(s.ordinal&&e.startsWith(n)&&o.push(c+e.replace(n,this.options.pluralSeparator)),o.push(c+e),p&&o.push(c+i)),g){const t=`${c}${this.options.contextSeparator||"_"}${s.context}`;o.push(t),u&&(s.ordinal&&e.startsWith(n)&&o.push(t+e.replace(n,this.options.pluralSeparator)),o.push(t+e),p&&o.push(t+i))}}let r;for(;r=o.pop();)this.isValidLookup(i)||(n=r,i=this.getResource(t,e,r,s))}))})}),{res:i,usedKey:o,exactUsedKey:n,usedLng:a,usedNS:r}}isValidLookup(e){return!(void 0===e||!this.options.returnNull&&null===e||!this.options.returnEmptyString&&""===e)}getResource(e,t,s,i={}){return this.i18nFormat?.getResource?this.i18nFormat.getResource(e,t,s,i):this.resourceStore.getResource(e,t,s,i)}getUsedParamsDetails(t={}){const s=["defaultValue","ordinal","context","replace","lng","lngs","fallbackLng","ns","keySeparator","nsSeparator","returnObjects","returnDetails","joinArrays","postProcess","interpolation"],i=t.replace&&!e(t.replace);let o=i?t.replace:t;if(i&&void 0!==t.count&&(o={...o,count:t.count}),this.options.interpolation.defaultVariables&&(o={...this.options.interpolation.defaultVariables,...o}),!i){o={...o};for(const e of s)delete o[e]}return o}static hasDefaultValue(e){for(const t in e)if(Object.prototype.hasOwnProperty.call(e,t)&&t.startsWith("defaultValue")&&void 0!==e[t])return!0;return!1}}class j{constructor(e){this.options=e,this.supportedLngs=this.options.supportedLngs||!1,this.logger=x.create("languageUtils"),this.resolveHierarchyCache={}}clearCache(){this.resolveHierarchyCache={}}getScriptPartFromCode(e){if(!(e=b(e))||!e.includes("-"))return null;const t=e.split("-");return 2===t.length?null:(t.pop(),"x"===t[t.length-1].toLowerCase()?null:this.formatLanguageCode(t.join("-")))}getLanguagePartFromCode(e){if(!(e=b(e))||!e.includes("-"))return e;const t=e.split("-");return this.formatLanguageCode(t[0])}formatLanguageCode(t){if(e(t)&&t.includes("-")){let e;try{e=Intl.getCanonicalLocales(t)[0]}catch(e){}return e&&this.options.lowerCaseLng&&(e=e.toLowerCase()),e||(this.options.lowerCaseLng?t.toLowerCase():t)}const s=this.options.cleanCode||this.options.lowerCaseLng?t.toLowerCase():t;return this.logger.debug&&e(t)&&this.deprecateBareCode(t,s),s}deprecateBareCode(e,t){let s;try{s=Intl.getCanonicalLocales(e)[0]}catch(e){return}let i=s.toLowerCase()===e.toLowerCase()?s:e.toLowerCase();this.options.lowerCaseLng&&(i=i.toLowerCase()),i!==t&&this.logger.once(e,"deprecate",`language code '${e}' is used as '${t}'; i18next v27 gives it the canonical casing '${i}', use '${i}' in lng, fallbackLng, supportedLngs and the resources`)}isSupportedCode(e){return("languageOnly"===this.options.load||this.options.nonExplicitSupportedLngs)&&(e=this.getLanguagePartFromCode(e)),!this.supportedLngs||!this.supportedLngs.length||this.supportedLngs.includes(e)}getBestMatchFromCodes(e){if(!e)return null;let t;return e.forEach(e=>{if(t)return;const s=this.formatLanguageCode(e);this.options.supportedLngs&&!this.isSupportedCode(s)||(t=s)}),!t&&this.options.supportedLngs&&e.forEach(e=>{if(t)return;const s=this.getScriptPartFromCode(e);if(this.isSupportedCode(s))return t=s;const i=this.getLanguagePartFromCode(e);if(this.isSupportedCode(i))return t=i;t=this.options.supportedLngs.find(e=>e===i||!(!e.includes("-")&&!i.includes("-"))&&!(!e.includes("-")||i.includes("-")||e.slice(0,e.indexOf("-"))!==i))}),t||(t=this.getFallbackCodes(this.options.fallbackLng)[0]),t}getFallbackCodes(t,s){if(!t)return[];if("function"==typeof t&&(t=t(s)),e(t)&&(t=[t]),Array.isArray(t))return t;if(!s)return t.default||[];let i=t[s];return i||(i=t[this.getScriptPartFromCode(s)]),i||(i=t[this.formatLanguageCode(s)]),i||(i=t[this.getLanguagePartFromCode(s)]),i||(i=t.default),i||[]}toResolveHierarchy(t,s){const i=this.options.fallbackLng,o=Array.isArray(i)?i.join("|"):i;o!==this._cachedFallbackLng&&(this.resolveHierarchyCache={},this._cachedFallbackLng=o);const n=void 0===s||!1===s||e(s),a=void 0===s&&"function"==typeof this.options.fallbackLng;let r=null;if(e(t)&&n&&!a){let e;e=void 0===s?"undefined":!1===s?"boolean:false":`string:${s}`,r=`${t.length}:${t}|${e}`}if(null!==r){const e=this.resolveHierarchyCache[r];if(void 0!==e)return e.slice()}const l=this.getFallbackCodes((!1===s?[]:s)||this.options.fallbackLng||[],t),c=[],h=e=>{e&&(this.isSupportedCode(e)?c.push(e):this.logger.warn(`rejecting language code not found in supportedLngs: ${e}`))};return e(t)&&(t.includes("-")||t.includes("_"))?("languageOnly"!==this.options.load&&h(this.formatLanguageCode(t)),"languageOnly"!==this.options.load&&"currentOnly"!==this.options.load&&h(this.getScriptPartFromCode(t)),"currentOnly"!==this.options.load&&h(this.getLanguagePartFromCode(t))):e(t)&&h(this.formatLanguageCode(t)),l.forEach(e=>{const t=this.formatLanguageCode(e);c.includes(t)||h(t)}),null!==r?(this.resolveHierarchyCache[r]=c,c.slice()):c}}const N={zero:0,one:1,two:2,few:3,many:4,other:5},E={select:e=>1===e?"one":"other",resolvedOptions:()=>({pluralCategories:["one","other"]})};class F{constructor(e,t={}){this.languageUtils=e,this.options=t,this.logger=x.create("pluralResolver"),this.pluralRulesCache={}}clearCache(){this.pluralRulesCache={}}getRule(e,t={}){const s=b("dev"===e?"en":e),i=t.ordinal?"ordinal":"cardinal",o=JSON.stringify({cleanedCode:s,type:i});if(o in this.pluralRulesCache)return this.pluralRulesCache[o];let n;try{n=new Intl.PluralRules(s,{type:i})}catch(s){if("undefined"==typeof Intl)return this.logger.error("No Intl support, please use an Intl polyfill!"),E;if(!e.match(/-|_/))return E;const i=this.languageUtils.getLanguagePartFromCode(e);n=this.getRule(i,t)}return this.pluralRulesCache[o]=n,n}needsPlural(e,t={}){let s=this.getRule(e,t);return s||(s=this.getRule("dev",t)),s?.resolvedOptions().pluralCategories.length>1}getPluralFormsOfKey(e,t,s={}){return this.getSuffixes(e,s).map(e=>`${t}${e}`)}getSuffixes(e,t={}){let s=this.getRule(e,t);return s||(s=this.getRule("dev",t)),s?s.resolvedOptions().pluralCategories.sort((e,t)=>N[e]-N[t]).map(e=>`${this.options.prepend}${t.ordinal?`ordinal${this.options.prepend}`:""}${e}`):[]}getSuffix(e,t,s={}){const i=this.getRule(e,s);return i?`${this.options.prepend}${s.ordinal?`ordinal${this.options.prepend}`:""}${i.select(t)}`:(this.logger.warn(`no plural rule found for: ${e}`),this.getSuffix("dev",t,s))}}const D=(t,s,i,o=".",n=!0)=>{let a=((e,t,s)=>{const i=h(e,s);return void 0!==i?i:h(t,s)})(t,s,i);return null==a&&n&&e(i)&&(a=y(t,i,o),void 0===a&&(a=y(s,i,o))),a};class A{constructor(e={}){this.logger=x.create("interpolator"),this.options=e,this.format=e?.interpolation?.format||(e=>e),this.init(e)}init(e={}){e.interpolation||(e.interpolation={escapeValue:!0});const{escape:t,escapeValue:s,useRawValueToEscape:i,prefix:o,prefixEscaped:n,suffix:a,suffixEscaped:r,formatSeparator:l,unescapeSuffix:c,unescapePrefix:h,nestingPrefix:u,nestingPrefixEscaped:g,nestingSuffix:f,nestingSuffixEscaped:m,nestingOptionsSeparator:y,maxReplaces:b,alwaysFormat:v}=e.interpolation;if(n||r||g||m){const e=Object.entries({prefixEscaped:n,suffixEscaped:r,nestingPrefixEscaped:g,nestingSuffixEscaped:m}).filter(([,e])=>e).map(([e])=>e);this.logger.once(e.join(),"deprecate",`interpolation.${e.join(", interpolation.")}: the regex-escaped delimiter options are removed in v27; pass the literal delimiters as prefix, suffix, nestingPrefix and nestingSuffix`)}this.escape=void 0!==t?t:d,this.escapeValue=void 0===s||s,this.useRawValueToEscape=void 0!==i&&i,this.prefix=o?p(o):n||"{{",this.suffix=a?p(a):r||"}}",this.formatSeparator=l||",",this.unescapePrefix=c?"":h?p(h):"-",this.unescapeSuffix=this.unescapePrefix?"":c?p(c):"",this.nestingPrefix=u?p(u):g||p("$t("),this.nestingSuffix=f?p(f):m||p(")"),this.nestingOptionsSeparator=y||",",this.maxReplaces=b||1e3,this.alwaysFormat=void 0!==v&&v,this.resetRegExp()}reset(){this.options&&this.init(this.options)}resetRegExp(){const e=(e,t)=>e?.source===t?(e.lastIndex=0,e):new RegExp(t,"g");this.regexp=e(this.regexp,`${this.prefix}(.+?)${this.suffix}`),this.regexpUnescape=e(this.regexpUnescape,`${this.prefix}${this.unescapePrefix}(.+?)${this.unescapeSuffix}${this.suffix}`),this.nestingRegexp=e(this.nestingRegexp,`${this.nestingPrefix}((?:[^()"']|"[^"]*"|'[^']*'|\\((?:[^()"']|"[^"]*"|'[^']*')*\\))*?)${this.nestingSuffix}`)}interpolate(t,i,o,n){let a,r,l;const c=t,h=this.options&&this.options.interpolation&&this.options.interpolation.defaultVariables||{},u=e=>{if(!e.includes(this.formatSeparator)){const t=D(i,h,e,this.options.keySeparator,this.options.ignoreJSONStructure);return this.alwaysFormat?this.format(t,void 0,o,{...n,...i,interpolationkey:e}):t}const t=e.split(this.formatSeparator),s=t.shift().trim(),a=t.join(this.formatSeparator).trim();return this.format(D(i,h,s,this.options.keySeparator,this.options.ignoreJSONStructure),a,o,{...n,...i,interpolationkey:s})};this.resetRegExp(),!this.escapeValue&&"string"==typeof t&&/\$t\([^)]*\{[^}]*\{\{/.test(t)&&this.logger.warn("nesting options string contains interpolated variables with escapeValue: false — if any of those values are attacker-controlled they can inject additional nesting options (e.g. redirect lng/ns). Sanitise untrusted input before passing it to t(), or keep escapeValue: true.");const p=n?.missingInterpolationHandler||this.options.missingInterpolationHandler,g=void 0!==n?.interpolation?.skipOnVariables?n.interpolation.skipOnVariables:this.options.interpolation.skipOnVariables,f=[{regex:this.regexpUnescape,safeValue:e=>e},{regex:this.regexp,safeValue:t=>this.escapeValue?(this.escape===d&&!1!==this.options?.interpolation?.escapeValue&&e(t)&&t.includes("/")&&this.logger.once("/","deprecate","escapeValue renders '/' in a value as '&#x2F;' today; from v27 the default escape leaves '/' as it is"),this.escape(t)):t}],m=[];let y=0;return f.forEach(i=>{for(l=0;a=i.regex.exec(t);){const o=a.index-y,h=m.find(([e,t])=>o>=e&&o<t);if(h){i.regex.lastIndex=h[1]+y;continue}const d=a[1].trim();if(r=u(d),void 0===r)if("function"==typeof p){const s=p(t,a,n);r=e(s)?s:""}else if(n&&Object.prototype.hasOwnProperty.call(n,d))r="";else{if(g){this.logger.debug&&this.logger.once(`${c}\0${a[0]}`,"warn",`missed to pass in variable ${d} for interpolating ${c}`),r=a[0];continue}this.logger.warn(`missed to pass in variable ${d} for interpolating ${t}`),r=""}else e(r)||this.useRawValueToEscape||(r=s(r));const f=s(i.safeValue(r));if(t=t.slice(0,a.index)+f+t.slice(a.index+a[0].length),g?(i.regex===this.regexpUnescape?m.push([a.index,a.index+f.length]):y+=f.length-a[0].length,i.regex.lastIndex+=f.length,i.regex.lastIndex-=a[0].length):i.regex.lastIndex=0,l++,l>=this.maxReplaces)break}}),t}nest(t,i,o={}){let n,a,r;const l=(e,t)=>{const s=this.nestingOptionsSeparator;if(!e.includes(s))return e;const i=e.split(new RegExp(`${p(s)}[ ]*{`));let o=`{${i[1]}`;e=i[0],o=this.interpolate(o,r);const n=o.match(/'/g),a=o.match(/"/g);((n?.length??0)%2==0&&!a||(a?.length??0)%2!=0)&&(o=o.replace(/'/g,'"'));try{r=JSON.parse(o),t&&(r={...t,...r})}catch(t){return this.logger.warn(`failed parsing options string in nesting for key ${e}`,t),`${e}${s}${o}`}return r.defaultValue&&r.defaultValue.includes(this.prefix)&&delete r.defaultValue,e},c=new RegExp(this.nestingRegexp);let h="",u=0;for(;n=c.exec(t);){let p=[];r={...o},r=r.replace&&!e(r.replace)?r.replace:r,r.applyPostProcessor=!1,delete r.defaultValue;const g=/{.*}/s.test(n[1])?n[1].lastIndexOf("}")+1:n[1].indexOf(this.formatSeparator);if(-1!==g&&(p=n[1].slice(g).split(this.formatSeparator).map(e=>e.trim()).filter(Boolean),n[1]=n[1].slice(0,g)),a=i(l.call(this,n[1].trim(),r),r),a&&n[0]===t&&!e(a))return a;e(a)||(a=s(a)),a||(this.logger.warn(`missed to resolve ${n[1]} for nesting ${t}`),a=""),p.length&&(a=p.reduce((e,t)=>this.format(e,t,o.lng,{...o,interpolationkey:n[1].trim()}),a.trim())),h+=t.slice(u,n.index)+s(a),u=c.lastIndex,this.regexp.lastIndex=0}return u?h+t.slice(u):t}}const V=e=>{const t={};return(s,i,o)=>{let n,a=o;o&&o.interpolationkey&&o.formatParams&&o.formatParams[o.interpolationkey]&&o[o.interpolationkey]&&(a={...a,[o.interpolationkey]:void 0});try{n=i+JSON.stringify(a)}catch(t){return e(b(i),o)(s)}let r=t[n];return r||(r=e(b(i),o),t[n]=r),r(s)}},I=e=>(t,s,i)=>e(b(s),i)(t);class T{constructor(e={}){this.logger=x.create("formatter"),this.options=e,this.init(e)}init(e,t={interpolation:{}}){this.formatSeparator=t.interpolation.formatSeparator||",";const s=t.cacheInBuiltFormats?V:I;this.formats={number:s((e,t)=>{const s=new Intl.NumberFormat(e,{...t});return e=>s.format(e)}),currency:s((e,t)=>{const s=new Intl.NumberFormat(e,{...t,style:"currency"});return e=>s.format(e)}),datetime:s((e,t)=>{const s=new Intl.DateTimeFormat(e,{...t});return e=>s.format(e)}),relativetime:s((e,t)=>{const s=new Intl.RelativeTimeFormat(e,{...t});return e=>s.format(e,t.range||"day")}),list:s((e,t)=>{const s=new Intl.ListFormat(e,{...t});return e=>s.format(e)})}}add(e,t){this.formats[e.toLowerCase().trim()]=t}addCached(e,t){this.formats[e.toLowerCase().trim()]=V(t)}format(e,t,s,i={}){if(!t)return e;if(null==e)return e;const o=t.split(this.formatSeparator),n=[];for(let e=0;e<o.length;e++){let t=o[e];for(;t.indexOf("(")>-1&&!t.includes(")")&&e+1<o.length;)t=`${t}${this.formatSeparator}${o[++e]}`;n.push(t)}return n.reduce((e,t)=>{const{formatName:o,formatOptions:n}=(e=>{let t=e.toLowerCase().trim();const s={};if(e.includes("(")){const i=e.split("(");t=i[0].toLowerCase().trim();const o=i[1].slice(0,-1);"currency"!==t||o.includes(":")?"relativetime"!==t||o.includes(":")?o.split(";").forEach(e=>{if(e){const[t,...i]=e.split(":"),o=i.join(":").trim().replace(/^'+|'+$/g,""),n=t.trim();s[n]||(s[n]=o),"false"===o&&(s[n]=!1),"true"===o&&(s[n]=!0),isNaN(o)||(s[n]=parseInt(o,10))}}):s.range||(s.range=o.trim()):s.currency||(s.currency=o.trim())}return{formatName:t,formatOptions:s}})(t);if(this.formats[o]){let t=e;try{const a=i?.formatParams?.[i.interpolationkey]||{},r=a.locale||a.lng||i.locale||i.lng||s;t=this.formats[o](e,r,{...n,...i,...a})}catch(e){this.logger.warn(e)}return t}return this.logger.warn(`there was no format function for ${o}`),e},e)}}class H extends S{constructor(e,t,s,i={}){super(),this.backend=e,this.store=t,this.services=s,this.languageUtils=s.languageUtils,this.options=i,this.logger=x.create("backendConnector"),this.waitingReads=[],this.maxParallelReads=i.maxParallelReads||10,this.readingCalls=0,this.maxRetries=i.maxRetries>=0?i.maxRetries:5,this.retryTimeout=i.retryTimeout>=1?i.retryTimeout:350,this.state={},this.queue=[],this.backend?.init?.(s,i.backend,i),this.callbackApi=o(this.backend),this.backend&&void 0===this.callbackApi&&(this.backend.read||this.backend.create)&&this.logger.deprecate("backend: set callbackApi to declare the calling convention (true: read(language, namespace, callback) and create(languages, namespace, key, fallbackValue, callback, options); false: both return a promise or a value); guessing it from the number of parameters is deprecated")}queueLoad(e,t,s,i){const o={},n={},a={},r={};return e.forEach(e=>{let i=!0;t.forEach(t=>{const a=`${e}|${t}`;!s.reload&&this.store.hasResourceBundle(e,t)?this.state[a]=2:!s.reload&&this.state[a]<0||(1===this.state[a]?void 0===n[a]&&(n[a]=!0):(this.state[a]=1,i=!1,void 0===n[a]&&(n[a]=!0),void 0===o[a]&&(o[a]=!0),void 0===r[t]&&(r[t]=!0)))}),i||(a[e]=!0)}),(Object.keys(o).length||Object.keys(n).length)&&this.queue.push({pending:n,pendingCount:Object.keys(n).length,loaded:{},errors:[],callback:i}),{toLoad:Object.keys(o),pending:Object.keys(n),toLoadLanguages:Object.keys(a),toLoadNamespaces:Object.keys(r)}}loaded(e,t,s){const i=e.split("|"),o=i[0],n=i[1];t&&this.emit("failedLoading",o,n,t),!t&&s&&this.store.addResourceBundle(o,n,s,void 0,void 0,{skipCopy:!0}),this.state[e]=t?-1:2,t&&s&&(this.state[e]=0);const a={};this.queue.forEach(s=>{((e,t,s)=>{const{obj:i,k:o}=l(e,t,Object);i[o]=i[o]||[],i[o].push(s)})(s.loaded,[o],n),((e,t)=>{void 0!==e.pending[t]&&(delete e.pending[t],e.pendingCount--)})(s,e),t&&s.errors.push(t),0!==s.pendingCount||s.done||(Object.keys(s.loaded).forEach(e=>{a[e]||(a[e]={});const t=s.loaded[e];t.length&&t.forEach(t=>{void 0===a[e][t]&&(a[e][t]=!0)})}),s.done=!0,s.errors.length?s.callback(s.errors):s.callback())}),this.emit("loaded",a),this.queue=this.queue.filter(e=>!e.done)}read(e,t,s,i=0,o=this.retryTimeout,n){if(!e.length)return n(null,{});if(this.readingCalls>=this.maxParallelReads)return void this.waitingReads.push({lng:e,ns:t,fcName:s,tried:i,wait:o,callback:n});this.readingCalls++;const a=(a,r)=>{if(this.readingCalls--,this.waitingReads.length>0){const e=this.waitingReads.shift();this.read(e.lng,e.ns,e.fcName,e.tried,e.wait,e.callback)}a&&r&&i<this.maxRetries?setTimeout(()=>{this.read(e,t,s,i+1,2*o,n)},o):n(a,r)},r=this.backend[s].bind(this.backend);if(!1!==this.callbackApi&&(void 0!==this.callbackApi||2!==r.length))return r(e,t,a);try{const s=r(e,t);s&&"function"==typeof s.then?s.then(e=>a(null,e)).catch(a):a(null,s)}catch(e){a(e)}}prepareLoading(t,s,i={},o){if(!this.backend)return this.logger.warn("No backend was added via i18next.use. Will not load resources."),o&&o();e(t)&&(t=this.languageUtils.toResolveHierarchy(t)),e(s)&&(s=[s]);const n=this.queueLoad(t,s,i,o);if(!n.toLoad.length)return n.pending.length||o(),null;n.toLoad.forEach(e=>{this.loadOne(e)})}load(e,t,s){this.prepareLoading(e,t,{},s)}reload(e,t,s){this.prepareLoading(e,t,{reload:!0},s)}noticeDevFallback(e){"dev"===e&&this.devIsDefaultFallback&&this.logger.once("dev","warn","language 'dev' is requested because fallbackLng is not set (its default is ['dev']); i18next v27 defaults to fallbackLng: false and loads and saves missing keys in the requested language instead. Set fallbackLng to your source language, or to 'dev' to keep this behavior")}loadOne(e,t=""){const s=e.split("|"),i=s[0],o=s[1];this.noticeDevFallback(i),this.read(i,o,"read",void 0,void 0,(s,n)=>{s&&this.logger.warn(`${t}loading namespace ${o} for language ${i} failed`,s),!s&&n&&this.logger.log(`${t}loaded namespace ${o} for language ${i}`,n),this.loaded(e,s,n)})}saveMissing(e,t,s,i,o,n={},a=()=>{},r=this.newestCloneHasLoadedNamespace||this.services?.utils?.hasLoadedNamespace){if(!r||r(t)){if(null!=s&&""!==s){if(this.backend?.create){e?.forEach?.(e=>this.noticeDevFallback(e));const r={...n,isUpdate:o},l=this.backend.create.bind(this.backend);if(!1===this.callbackApi||void 0===this.callbackApi&&l.length<6)try{let o;o=!1===this.callbackApi||5===l.length?l(e,t,s,i,r):l(e,t,s,i),o&&"function"==typeof o.then?o.then(e=>a(null,e)).catch(a):a(null,o)}catch(e){a(e)}else l(e,t,s,i,a,r)}e&&e[0]&&this.store.addResource(e[0],t,s,i)}}else this.logger.warn(`did not save key "${s}" as the namespace "${t}" was not yet loaded`,"This means something IS WRONG in your setup. You access the t function before i18next.init / i18next.loadNamespace / i18next.changeLanguage was done. Wait for the callback or Promise to resolve before accessing it!!!")}}const U=()=>({debug:!1,initAsync:!0,ns:["translation"],defaultNS:["translation"],fallbackLng:["dev"],fallbackNS:!1,supportedLngs:!1,nonExplicitSupportedLngs:!1,load:"all",preload:!1,keySeparator:".",nsSeparator:":",pluralSeparator:"_",contextSeparator:"_",enableSelector:!1,partialBundledLanguages:!1,saveMissing:!1,updateMissing:!1,saveMissingTo:"fallback",saveMissingPlurals:!0,missingKeyHandler:!1,missingInterpolationHandler:!1,postProcess:!1,postProcessPassResolved:!1,returnNull:!1,returnEmptyString:!0,returnObjects:!1,joinArrays:!1,returnedObjectHandler:!1,parseMissingKeyHandler:!1,appendNamespaceToMissingKey:!1,appendNamespaceToCIMode:!1,overloadTranslationOptionHandler:t=>{let s={};if("object"==typeof t[1]&&(s=t[1]),e(t[1])&&(s.defaultValue=t[1]),e(t[2])&&(s.tDescription=t[2]),"object"==typeof t[2]||"object"==typeof t[3]){const e=t[3]||t[2];Object.keys(e).forEach(t=>{s[t]=e[t]})}return s},interpolation:{escapeValue:!0,prefix:"{{",suffix:"}}",formatSeparator:",",unescapePrefix:"-",nestingPrefix:"$t(",nestingSuffix:")",nestingOptionsSeparator:",",maxReplaces:1e3,skipOnVariables:!0},cacheInBuiltFormats:!0}),K=t=>(e(t.ns)&&(t.ns=[t.ns]),e(t.fallbackLng)&&(t.fallbackLng=[t.fallbackLng]),e(t.fallbackNS)&&(t.fallbackNS=[t.fallbackNS]),t.supportedLngs&&!t.supportedLngs.includes("cimode")&&(t.supportedLngs=t.supportedLngs.concat(["cimode"])),t),z=()=>{};let M;class B extends S{constructor(e={},t){var s;if(super(),this.options=K(e),this.services={ownPostProcessors:new Set},this.logger=x,this.modules={external:[]},s=this,Object.getOwnPropertyNames(Object.getPrototypeOf(s)).forEach(e=>{"function"==typeof s[e]&&(s[e]=s[e].bind(s))}),t&&!this.isInitialized&&!e.isClone){if(!this.options.initAsync)return this.init(e,t),this;setTimeout(()=>{this.init(e,t)},0)}}init(s={},i){this.isInitializing=!0,"function"==typeof s&&(i=s,s={}),null==s.defaultNS&&s.ns&&(e(s.ns)?s.defaultNS=s.ns:s.ns.includes("translation")||(s.defaultNS=s.ns[0]));const n=void 0===s.fallbackLng&&void 0===this.options.fallbackLng,a=U();this.options={...a,...this.options,...K(s)},this.options.interpolation={...a.interpolation,...this.options.interpolation},void 0!==s.keySeparator&&(this.options.userDefinedKeySeparator=s.keySeparator),void 0!==s.nsSeparator&&(this.options.userDefinedNsSeparator=s.nsSeparator),"function"!=typeof this.options.overloadTranslationOptionHandler&&(this.options.overloadTranslationOptionHandler=a.overloadTranslationOptionHandler);const r=e=>e?"function"==typeof e?new e:e:null;if(!this.options.isClone){let e;M&&M!==this&&M.modules.logger!==this.modules.logger&&x.deprecate("init: this init() replaces the logger another i18next instance set with use(), as the logger is shared in v26; from v27 each instance keeps its own logger"),M=this.modules.logger?this:void 0,this.modules.logger?x.init(r(this.modules.logger),this.options):x.init(null,this.options),this.pendingWarnings?.forEach(e=>this.logger.warn(e)),this.pendingWarnings=void 0,e=this.modules.formatter?this.modules.formatter:T;const t=new j(this.options);this.store=new w(this.options.resources,this.options);const s=this.services;s.logger=x,s.resourceStore=this.store,s.languageUtils=t,s.pluralResolver=new F(t,{prepend:this.options.pluralSeparator}),e&&(s.formatter=r(e),s.formatter.init&&s.formatter.init(s,this.options),this.options.interpolation.format=s.formatter.format.bind(s.formatter)),s.interpolator=new A(this.options),s.utils={hasLoadedNamespace:this.hasLoadedNamespace.bind(this),reloadResources:this.reloadResources.bind(this)},s.backendConnector=new H(r(this.modules.backend),s.resourceStore,s,this.options),s.backendConnector.devIsDefaultFallback=n,s.backendConnector.on("*",(e,...t)=>{this.emit(e,...t)}),this.modules.languageDetector&&(s.languageDetector=r(this.modules.languageDetector),s.languageDetector.init&&s.languageDetector.init(s,this.options.detection,this.options),s.languageDetector.async&&void 0===o(s.languageDetector)&&this.logger.deprecate("languageDetector: set callbackApi to declare how the async detect() answers (true: detect(callback); false: detect() returns a promise); guessing it from the number of parameters is deprecated")),this.modules.i18nFormat&&(s.i18nFormat=r(this.modules.i18nFormat),s.i18nFormat.init&&s.i18nFormat.init(this)),this.translator=new P(this.services,this.options),this.translator.on("*",(e,...t)=>{this.emit(e,...t)}),this.modules.external.forEach(e=>{e.init&&e.init(this)})}if(this.format=this.options.interpolation.format,i||(i=z),this.options.fallbackLng&&!this.services.languageDetector&&!this.options.lng){const e=this.services.languageUtils.getFallbackCodes(this.options.fallbackLng);e.length>0&&"dev"!==e[0]&&(this.options.lng=e[0])}this.services.languageDetector||this.options.lng||this.logger.warn("init: no languageDetector is used and no lng is defined");["getResource","hasResourceBundle","getResourceBundle","getDataByLanguage"].forEach(e=>{this[e]=(...t)=>this.store[e](...t)});["addResource","addResources","addResourceBundle","removeResourceBundle"].forEach(e=>{this[e]=(...t)=>(this.store[e](...t),this)});const l=t(),c=()=>{const e=(e,t)=>{this.isInitializing=!1,this.isInitialized&&!this.initializedStoreOnce&&this.logger.warn("init: i18next is already initialized. You should call init just once!"),this.isInitialized=!0,this.options.isClone||this.logger.log("initialized",this.options),this.emit("initialized",this.options),l.resolve(t),i(e,t)};if((this.languages||this.isLanguageChangingTo)&&!this.isInitialized)return e(null,this.t.bind(this));this.changeLanguage(this.options.lng,e)};return this.options.resources||!this.options.initAsync?c():setTimeout(c,0),l}loadResources(t,s=z){let i=s;const o=e(t)?t:this.language;if("function"==typeof t&&(i=t),!this.options.resources||this.options.partialBundledLanguages){if("cimode"===o?.toLowerCase()&&(!this.options.preload||0===this.options.preload.length))return i();const e=[],t=t=>{if(!t)return;if("cimode"===t)return;this.services.languageUtils.toResolveHierarchy(t).forEach(t=>{"cimode"!==t&&(e.includes(t)||e.push(t))})};if(o)t(o);else{this.services.languageUtils.getFallbackCodes(this.options.fallbackLng).forEach(e=>t(e))}this.options.preload?.forEach?.(e=>t(e)),this.services.backendConnector.load(e,this.options.ns,e=>{e||this.resolvedLanguage||!this.language||this.setResolvedLanguage(this.language),i(e)})}else i(null)}reloadResources(e,s,i){const o=t();if("function"==typeof e&&(i=e,e=void 0),"function"==typeof s&&(i=s,s=void 0),!e){const t=Object.keys(this.services.backendConnector.state).map(e=>e.split("|")[0]);e=[...new Set([...this.languages||[],...t])].filter(e=>"cimode"!==e)}return s||(s=this.options.ns),i||(i=z),this.services.backendConnector.reload(e,s,e=>{o.resolve(),i(e)}),o}use(e){if(!e)throw new Error("You are passing an undefined module! Please check the object you are passing to i18next.use()");if(!e.type)throw new Error("You are passing a wrong module! Please check the object you are passing to i18next.use()");const t=t=>{if(this.modules[t]&&this.modules[t]!==e){const e=`use: this ${t} replaces the ${t} passed to an earlier use() call; only one ${t} is used per instance`;this.isInitializing||this.isInitialized?this.logger.warn(e):(this.pendingWarnings=this.pendingWarnings||[]).push(e)}this.modules[t]=e};return"backend"===e.type&&t("backend"),("logger"===e.type||e.log&&e.warn&&e.error)&&(this.modules.logger=e),"languageDetector"===e.type&&t("languageDetector"),"i18nFormat"===e.type&&t("i18nFormat"),"postProcessor"===e.type&&($.addPostProcessor(e),this.services.ownPostProcessors?.add(e.name)),"formatter"===e.type&&t("formatter"),"3rdParty"===e.type&&this.modules.external.push(e),this}hydrate(e,t){return this.options.isClone?this:this.services.resourceStore?(e&&!this.initializedStoreOnce&&(this.services.resourceStore.data=e,Object.values(e).forEach(e=>{Object.keys(e).forEach(e=>{this.options.ns.includes(e)||this.options.ns.push(e)})}),this.initializedStoreOnce=!0,this.isInitialized=!0),t&&!this.initializedLanguageOnce&&(this.changeLanguage(t),this.initializedLanguageOnce=!0),this):(this.logger.warn("hydrate: call init() first, the instance has no resource store yet"),this)}setResolvedLanguage(e){if(e&&this.languages&&!["cimode","dev"].includes(e)){for(let e=0;e<this.languages.length;e++){const t=this.languages[e];if(!["cimode","dev"].includes(t)&&this.store.hasLanguageSomeTranslations(t)){this.resolvedLanguage=t;break}}this.resolvedLanguage||this.languages.includes(e)||!this.store.hasLanguageSomeTranslations(e)||(this.resolvedLanguage=e,this.languages.unshift(e))}}changeLanguage(s,n){this.isLanguageChangingTo=s;const a=t();this.emit("languageChanging",s);const r=e=>{this.language=e,this.languages=this.services.languageUtils.toResolveHierarchy(e),this.resolvedLanguage=void 0,this.setResolvedLanguage(e)},l=(e,t)=>{t?this.isLanguageChangingTo===s&&(r(t),this.translator.changeLanguage(t),this.isLanguageChangingTo=void 0,this.emit("languageChanged",t),this.logger.log("languageChanged",t)):this.isLanguageChangingTo=void 0,a.resolve((...e)=>this.t(...e)),n&&n(e,(...e)=>this.t(...e))},c=t=>{s||t||!this.services.languageDetector||(t=[]);const o=e(t)?t:t&&t[0],n=this.store.hasLanguageSomeTranslations(o)?o:this.services.languageUtils.getBestMatchFromCodes(e(t)?[t]:t);if(n&&this.logger.debug&&!i(n)){[].concat(this.options.supportedLngs||[],this.services.languageUtils.getFallbackCodes(this.options.fallbackLng,n),this.options.preload||[]).includes(n)||Object.prototype.hasOwnProperty.call(this.store.data,n)||this.logger.once(`lng:${n}`,"deprecate",`changeLanguage: the language code '${n.slice(0,64)}' comes from lng, changeLanguage() or the language detector and is not configured; from v27 such a code is refused unless it has only letters, digits, '-', '_', '@' and '.' (no '..'), at most 128 characters. Set supportedLngs, or check the code before passing it on`)}n&&(this.language||r(n),this.translator.language||this.translator.changeLanguage(n),this.services.languageDetector?.cacheUserLanguage?.(n)),this.loadResources(n,e=>{l(e,n)})};if(s||!this.services.languageDetector||this.services.languageDetector.async)if(!s&&this.services.languageDetector&&this.services.languageDetector.async){const e=o(this.services.languageDetector);!1===e||void 0===e&&0===this.services.languageDetector.detect.length?this.services.languageDetector.detect().then(c):this.services.languageDetector.detect(c)}else c(s);else c(this.services.languageDetector.detect());return a}getFixedT(t,s,i,o){const n=o?.scopeNs,a=(e,t,...s)=>{let o;o="object"!=typeof t?this.options.overloadTranslationOptionHandler([e,t].concat(s)):{...t},o.lng=o.lng||a.lng,o.lngs=o.lngs||a.lngs;const r=void 0!==o.ns&&null!==o.ns;o.ns=o.ns||a.ns,""!==o.keyPrefix&&(o.keyPrefix=o.keyPrefix||i||a.keyPrefix);const l={...this.options,...o};Array.isArray(n)&&!r&&(l.ns=n),"function"==typeof o.keyPrefix&&(o.keyPrefix=O(o.keyPrefix,l));const c=this.options.keySeparator||".";let h;return o.keyPrefix&&Array.isArray(e)?h=e.map(e=>("function"==typeof e&&(e=O(e,l)),`${o.keyPrefix}${c}${e}`)):("function"==typeof e&&(e=O(e,l)),h=o.keyPrefix?`${o.keyPrefix}${c}${e}`:e),this.t(h,o)};return e(t)?a.lng=t:a.lngs=t,a.ns=s,a.keyPrefix=i,a}t(...e){return this.translator?this.translator.translate(...e):(this.logger.warn("t: called before init(); returning an empty string"),"")}exists(...e){return this.translator?.exists(...e)}setDefaultNamespace(e){this.options.defaultNS=e}hasLoadedNamespace(e,t={}){if(!this.isInitialized)return this.logger.warn("hasLoadedNamespace: i18next was not initialized",this.languages),!1;if(!this.languages||!this.languages.length)return this.logger.warn("hasLoadedNamespace: i18n.languages were undefined or empty",this.languages),!1;const s=t.lng||this.resolvedLanguage||this.languages[0],i=!!this.options&&this.options.fallbackLng,o=this.languages[this.languages.length-1];if("cimode"===s.toLowerCase())return!0;const n=(e,t)=>{const s=this.services.backendConnector.state[`${e}|${t}`];return-1===s||0===s||2===s};if(t.precheck){const e=t.precheck(this,n);if(void 0!==e)return e}if(this.hasResourceBundle(s,e))return!0;if(!this.services.backendConnector.backend||this.options.resources&&!this.options.partialBundledLanguages)return!0;const{languageUtils:a}=this.services,r=t.lng?a.isSupportedCode(s)&&a.toResolveHierarchy(s,!1)[0]:s;return!(r&&!n(r,e)||i&&!n(o,e))}loadNamespaces(s,i){const o=t();return this.options.ns?(e(s)&&(s=[s]),s.forEach(e=>{this.options.ns.includes(e)||this.options.ns.push(e)}),this.loadResources(e=>{o.resolve(),i&&i(e)}),o):(i&&i(),Promise.resolve())}loadLanguages(s,i){const o=t();e(s)&&(s=[s]);const n=this.options.preload||[],a=s.filter(e=>!n.includes(e)&&this.services.languageUtils.isSupportedCode(e));return a.length?(this.options.preload=n.concat(a),this.loadResources(e=>{o.resolve(),i&&i(e)}),o):(i&&i(),Promise.resolve())}dir(e){if(e||(e=this.resolvedLanguage||(this.languages?.length>0?this.languages[0]:this.language)),!e)return"ltr";try{const t=new Intl.Locale(e);if(t&&t.getTextInfo){const e=t.getTextInfo();if(e&&e.direction)return e.direction}}catch(e){}const t=this.services?.languageUtils||new j(U());return e.toLowerCase().indexOf("-latn")>1?"ltr":["ar","shu","sqr","ssh","xaa","yhd","yud","aao","abh","abv","acm","acq","acw","acx","acy","adf","ads","aeb","aec","afb","ajp","apc","apd","arb","arq","ars","ary","arz","auz","avl","ayh","ayl","ayn","ayp","bbz","pga","he","iw","ps","pbt","pbu","pst","prp","prd","ug","ur","ydd","yds","yih","ji","yi","hbo","men","xmn","fa","jpr","peo","pes","prs","dv","sam","ckb"].includes(t.getLanguagePartFromCode(e))||e.toLowerCase().indexOf("-arab")>1?"rtl":"ltr"}static createInstance(e={},t){const s=new B(e,t);return s.createInstance=B.createInstance,s}cloneInstance(e={},t=z){const s=e.forkResourceStore;s&&delete(e={...e}).forkResourceStore;const i={...this.options,preload:!1,...e,isClone:!0},o=new B(i);void 0===e.debug&&void 0===e.prefix||(o.logger=o.logger.clone(e));if(["store","services","language"].forEach(e=>{o[e]=this[e]}),o.services={...this.services},o.services.utils={...o.services.utils,hasLoadedNamespace:o.hasLoadedNamespace.bind(o),reloadResources:o.reloadResources.bind(o)},s){const e=t=>{const s=Array.isArray(t)?[...t]:{...t};return Object.keys(s).forEach(t=>{s[t]&&"object"==typeof s[t]&&(s[t]=e(s[t]))}),s},t=e(this.store.data);o.store=new w(t,i),o.services.resourceStore=o.store}if(e.interpolation){const t={...U().interpolation,...this.options.interpolation,...e.interpolation},s={...i,interpolation:t};o.services.interpolator=new A(s)}return o.translator=new P(o.services,i),o.translator.on("*",(e,...t)=>{o.emit(e,...t)}),o.init(i,t),o.translator.options=i,o.translator.backendConnector.newestCloneHasLoadedNamespace=o.hasLoadedNamespace.bind(o),o}toJSON(){return{options:this.options,store:this.store,language:this.language,languages:this.languages,resolvedLanguage:this.resolvedLanguage}}}const _=B.createInstance();return _.keyFromSelector=O,_.isSafeLanguageCode=i,_});
+
+const TEMPLATE_LABELS_EN = {
+  "无模板（正方形）": "No template (square)",
+  "无袖背心": "Sleeveless top",
+  "高礼帽": "Top hat",
+  "短袖上衣（短摆）": "Short-sleeve top (short hem)",
+  "短袖上衣（直摆）": "Short-sleeve top (straight hem)",
+  "短袖连衣短裙": "Short-sleeve mini dress",
+  "圆顶针织帽": "Round knit cap",
+  "短袖上衣（宽摆）": "Short-sleeve top (wide hem)",
+  "短袖上衣（收摆）": "Short-sleeve top (tapered hem)",
+  "A 字短裙": "A-line skirt",
+  "直摆短裙": "Straight mini skirt",
+  "长袖长袍": "Long-sleeve robe",
+  "泡袖连衣裙": "Puff-sleeve dress",
+  "宽摆半裙": "Wide skirt",
+  "短裙下摆": "Mini-skirt hem",
+  "长裤": "Long pants",
+  "帽檐圆帽": "Brimmed round hat",
+  "直筒裙摆": "Straight skirt hem",
+  "竖向长幅 A": "Vertical banner A",
+  "横向长幅 A": "Horizontal banner A",
+  "横向长幅 B": "Horizontal banner B",
+  "竖向长幅 B": "Vertical banner B",
+  "三尖窗格": "Triple-point window",
+  "四尖连带": "Four-point ribbon",
+  "双尖圆章": "Double-point medallion",
+  "顶部圆章": "Top medallion",
+  "T 字画布": "T-shaped canvas",
+  "悬浮圆章": "Floating medallion",
+  "半圆碗形": "Semicircle bowl",
+  "折角徽章": "Folded-corner badge",
+  "连续菱格": "Diamond repeat",
+  "同心圆盘": "Concentric disk",
+  "横向双圆": "Horizontal double circle",
+  "纵向双圆": "Vertical double circle",
+};
+
+const TEMPLATE_CATEGORY_LABELS_EN = {
+  "上衣 / 长衣": "Tops / long clothes",
+  "裙装 / 衣摆": "Dresses / hems",
+  "下装": "Bottoms",
+  "帽子": "Hats",
+  "几何 / 特殊": "Geometry / special",
+  "默认": "Default",
+};
+
+
+window.FriendMakerTemplateLabels = {...TEMPLATE_LABELS_EN, ...TEMPLATE_CATEGORY_LABELS_EN};
+
+const S3_TRANSLATIONS_EN = {
+  ...window.FriendMakerTemplateLabels,
+  "界面语言": "Language",
+  "Switch 2 Wi-Fi 绘图": "Switch 2 Wi-Fi drawing",
+  "工作区": "Workspace",
+  "绘图工作台": "Drawing workspace",
+  "刷写固件": "Flash firmware",
+  "S3 设备": "S3 device",
+  "待连接": "Disconnected",
+  "等待连接": "Waiting for connection",
+  "局域网设备": "Devices on your network",
+  "选择设备": "Select a device",
+  "搜索": "Discover",
+  "IP 地址": "IP address",
+  "例如 192.168.4.1": "e.g. 192.168.4.1",
+  "设备密钥": "Device key",
+  "8–32 位设备密钥": "8–32 character device key",
+  "连接 S3": "Connect to S3",
+  "连接": "Connect",
+  "已连接": "Connected",
+  "连接中": "Connecting",
+  "重新连接": "Reconnect",
+  "正在连接…": "Connecting…",
+  "正在搜索…": "Looking for devices…",
+  "未找到设备，可手动填入 IP。": "No devices found. Enter the IP address manually.",
+  "待机": "Idle",
+  "绘画中": "Drawing",
+  "绘制中": "Drawing",
+  "已暂停": "Paused",
+  "正在停止": "Stopping",
+  "已停止": "Stopped",
+  "绘画完成": "Drawing complete",
+  "已完成": "Complete",
+  "绘画失败": "Drawing failed",
+  "执行失败": "Execution failed",
+  "手柄操作中": "Controller in use",
+  "测试中": "Testing",
+  "绘画进度": "Drawing progress",
+  "USB 已连接 Switch 2": "USB connected to Switch 2",
+  "等待连接 Switch 2 的 USB / OTG": "Connect the USB / OTG port to Switch 2",
+  "USB 已连接": "USB connected",
+  "USB 未连接": "USB disconnected",
+  "USB 绘画速度": "Drawing speed over USB",
+  "跟随图纸（默认）": "Use script timing (default)",
+  "有线快速 · 40 / 30 ms": "Fast · 40 / 30 ms",
+  "极速试验 · 30 / 20 ms": "Experimental turbo · 30 / 20 ms",
+  "速度档位用于画布操作。换色使用原时序。": "Speed presets apply to canvas input. Color changes use the original timing.",
+  "旧固件的快档也会加快换色。更新后可使用画布专用快档。": "Older firmware also speeds up color changes. Update for canvas-only speed presets.",
+  "更新 S3 固件后可调整速度。": "Update the S3 firmware to adjust drawing speed.",
+  "板内图纸": "Drawings on the S3",
+  "没有图纸": "No drawings",
+  "板内空间": "Storage on the S3",
+  "板内空间使用量": "Storage used on the S3",
+  "清理图纸": "Manage storage",
+  "开始": "Start",
+  "暂停": "Pause",
+  "继续": "Resume",
+  "停止": "Stop",
+  "设备控制页 ↗": "Device web console ↗",
+  "虚拟手柄 ↗": "Virtual controller ↗",
+  "平时用 Wi-Fi 控制。S3 的 USB / OTG 口连接 Switch 2，UART 口只在刷机时连接电脑。": "Control the S3 over Wi-Fi. Connect USB / OTG to the Switch 2 and use UART on your computer for flashing.",
+  "图纸预览": "Drawing preview",
+  "编辑图纸": "Edit drawing",
+  "绘画模拟": "Drawing simulation",
+  "S3 将要绘制的图案": "Preview of the drawing to be sent to the S3",
+  "选择图片": "Choose image",
+  "选图片": "Choose image",
+  "PNG、JPEG 或 WebP": "PNG, JPEG, or WebP",
+  "颜色": "Colors",
+  "笔画": "Strokes",
+  "预计绘制": "Estimated time",
+  "上传到 S3": "Upload to S3",
+  "复制脚本": "Copy script",
+  "下载脚本": "Download script",
+  "转换设置": "Conversion settings",
+  "配色": "Color mode",
+  "游戏色盘": "In-game palette",
+  "自定义多色": "Custom palette",
+  "单色": "Monochrome",
+  "最多颜色": "Max colors",
+  "笔刷尺寸": "Brush size",
+  "画布模板": "Canvas template",
+  "正方形画布": "Square canvas",
+  "S3 连笔": "Continuous strokes",
+  "去掉边缘背景": "Remove edge background",
+  "图案大小与位置": "Image size and position",
+  "大小（%）": "Scale (%)",
+  "水平偏移（%）": "Horizontal offset (%)",
+  "垂直偏移（%）": "Vertical offset (%)",
+  "单色阈值": "Monochrome threshold",
+  "生成预览": "Generate preview",
+  "正在生成…": "Generating…",
+  "正在生成图纸…": "Generating drawing…",
+  "正在生成预览…": "Generating preview…",
+  "粘贴现有脚本": "Paste an existing script",
+  "粘贴脚本": "Paste script",
+  "脚本内容": "Script contents",
+  "上传这份脚本": "Upload script",
+  "刷写 S3 固件": "Flash S3 firmware",
+  "内置 ESP32-S3 N16R8 / Switch 2 固件。刷写时将 UART 口接到 Mac，并拔掉连接 Switch 2 的线。": "Includes ESP32-S3 N16R8 firmware for Switch 2. To flash it, connect UART to the Mac and unplug the Switch 2 cable.",
+  "S3 的 USB 串口": "S3 USB serial port",
+  "未检测到 USB 串口": "No USB serial port found",
+  "刷新": "Refresh",
+  "刷写方式": "Flash mode",
+  "更新现有 S3": "Update existing S3",
+  "只更新应用分区，保留 Wi-Fi、密钥和板内图纸。": "Updates the application partition and keeps Wi-Fi, the device key, and saved drawings.",
+  "首次刷入": "First-time install",
+  "用于新板。更换已有板的分区布局可能导致原有数据无法读取。": "For a new board. Changing the partition layout can make existing data unreadable.",
+  "我确认可以写入启动程序和分区表": "I confirm that the bootloader and partition table can be overwritten",
+  "刷入内置固件": "Flash bundled firmware",
+  "读取配网密钥": "Read setup key",
+  "热点密码和设备密钥": "Hotspot password and device key",
+  "刷写记录": "Flash progress",
+  "待执行": "Pending",
+  "刷写中": "Flashing",
+  "失败": "Failed",
+  "选择 USB 串口后开始刷写。": "Select a USB serial port to begin.",
+  "刷写日志": "Flash log",
+  "等待刷写": "Waiting to flash",
+  "请选择 S3": "Select your S3",
+  "正在检查 USB 串口": "Checking the USB serial port",
+  "正在识别 ESP32-S3 和闪存": "Identifying the ESP32-S3 and flash chip",
+  "正在检查分区布局": "Checking the partition layout",
+  "正在更新应用分区": "Updating the application partition",
+  "正在刷入 S3 固件": "Flashing S3 firmware",
+  "刷写完成，开发板正在重启": "Flash complete. The board is restarting.",
+  "刷写失败": "Flashing failed",
+  "现在可以把 USB / OTG 接回 Switch 2。": "You can reconnect USB / OTG to your Switch 2.",
+  "正在监听 UART，请短按开发板的 RST / EN 键。": "Listening on UART. Briefly press the board's RST / EN button.",
+  "配网密钥读取成功。": "Setup key read successfully.",
+  "此版本未包含内置刷写工具或固件。": "This build does not include the flasher or firmware.",
+  "USB 串口正在使用，请等待当前操作完成。": "The USB serial port is busy. Wait for the current operation to finish.",
+  "USB 串口正在使用，请稍后重试。": "The USB serial port is busy. Try again shortly.",
+  "当前安装包缺少 S3 固件或刷写工具。": "The installer is missing the S3 firmware or flashing tool.",
+  "请选择开发板的 USB 串口。": "Select the board's USB serial port.",
+  "请选择刷写方式。": "Select a flash mode.",
+  "请确认首次刷入会替换设备的启动布局。": "Confirm that a first-time install can overwrite the boot layout.",
+  "所选 USB 串口已断开。": "The selected USB serial port disconnected.",
+  "所选 USB 串口已断开。请重新连接并刷新。": "The selected USB serial port disconnected. Reconnect it and refresh.",
+  "未读到设备密钥。请重试，并在提示后短按 RST / EN。": "Could not read the device key. Try again and briefly press RST / EN when prompted.",
+  "刷写工具运行超时。": "The flashing tool timed out.",
+  "未识别到 16 MB 闪存。此固件用于 ESP32-S3 N16R8。": "No 16 MB flash chip detected. This firmware targets the ESP32-S3 N16R8.",
+  "板子上的分区布局与此固件不同，已停止。新板请使用「首次刷入」。": "Update halted because the partition layout differs. For a new board, select First-time install.",
+  "图纸": "Drawings",
+  "虚拟手柄": "Virtual controller",
+  "密钥显示在 UART 串口日志中，也是配网热点密码。": "The UART log shows the key. Use it as the setup hotspot password too.",
+  "未选择图纸": "No drawing selected",
+  "请先在 Switch 2 打开绘画画布，将光标置于图纸要求的起点。BOOT 短按开始、暂停或继续，长按 3 秒停止。": "Open the canvas on your Switch 2 and position the cursor at the start required by the script. Tap BOOT to start, pause, or resume. Hold it for 3 seconds to stop.",
+  "选择图纸": "Select a drawing",
+  "从图片生成": "Generate from an image",
+  "图案大小": "Image size",
+  "方块笔刷": "Square brush",
+  "颜色数量": "Max colors",
+  "连笔绘画（试用）": "Continuous strokes (experimental)",
+  "尝试去掉边缘背景": "Try to remove edge background",
+  "将要绘制的像素图预览": "Preview of the pixel drawing",
+  "保存到 S3": "Save to S3",
+  "图纸名称": "Drawing name",
+  "可留空": "Optional",
+  "绘画脚本": "Drawing script",
+  "在这里粘贴 Friend Maker 指令": "Paste Friend Maker commands here",
+  "上传 .txt 文件": "Upload a .txt file",
+  "图纸文件": "Drawing file",
+  "有线手柄测试": "Wired controller test",
+  "上": "Up",
+  "下": "Down",
+  "左": "Left",
+  "右": "Right",
+  "Wi-Fi 设置": "Wi-Fi settings",
+  "家里有 Wi-Fi 时也开启 Nitendon S3 热点": "Keep the Nitendon S3 hotspot on while connected to Wi-Fi",
+  "2.4 GHz Wi-Fi 名称": "2.4 GHz Wi-Fi name",
+  "Wi-Fi 名称": "Wi-Fi name",
+  "Wi-Fi 密码": "Wi-Fi password",
+  "保存并连接": "Save and connect",
+  "新设备密钥": "New device key",
+  "更新设备密钥和热点密码": "Update device key and hotspot password",
+  "设备密钥不正确。": "Incorrect device key.",
+  "请先停止当前绘画。": "Stop the current drawing first.",
+  "USB 有线手柄已断开。": "USB controller disconnected.",
+  "设备请求失败": "Device request failed",
+  "热点地址 http://192.168.4.1": "Hotspot address http://192.168.4.1",
+  "绘画速度已保存，下次开始时生效。": "Speed saved. It will apply the next time you start drawing.",
+  "正在上传…": "Uploading…",
+  "正在通过 Wi-Fi 上传…": "Uploading over Wi-Fi…",
+  "已保存并选中，可以按 BOOT 开始。": "Saved and selected. Press BOOT to begin.",
+  "请连接设备并停止当前绘画后再试。": "Connect to the device and stop the current drawing before trying again.",
+  "请连接原来的 S3，并停止当前绘画后再试。": "Reconnect to the original S3 and stop the current drawing before trying again.",
+  "请再勾选要清理的图纸。": "Select more drawings to delete.",
+  "图纸超过 2 MiB。": "The drawing exceeds 2 MiB.",
+  "每张图纸最多 2 MiB。": "Each drawing can be up to 2 MiB.",
+  "无法读取图片。请选择 PNG、JPEG 或 WebP。": "Could not read the image. Choose a PNG, JPEG, or WebP file.",
+  "这个浏览器无法处理图片。": "This browser could not process the image.",
+  "无法显示像素图预览。": "Could not display the pixel preview.",
+  "预览已生成，可以编辑、模拟或保存。": "Preview ready. Edit, simulate, or save the drawing.",
+  "请选择不超过 20 MiB 的图片。": "Choose an image up to 20 MiB.",
+  "图片不能超过 20 MiB。": "The image must be 20 MiB or smaller.",
+  "无法读取图片。": "Could not read the image.",
+  "图片尺寸无效。": "Invalid image size.",
+  "没有可绘制的像素。可关闭去背景，或换一种配色。": "No drawable pixels. Try keeping the background or choosing a different color mode.",
+  "图片工具加载失败，请刷新网页后重试。": "The image tools could not load. Refresh the page to try again.",
+  "请先粘贴绘画指令。": "Paste the drawing commands first.",
+  "已设置为保持 Nitendon S3 热点开启。": "The Nitendon S3 hotspot will stay on.",
+  "已设置为仅在离线时开启热点。": "The hotspot will turn on only when the board is offline.",
+  "已保存。新地址会显示在此处和 UART 串口日志中。": "Saved. The new address appears here and in the UART log.",
+  "已保存。请用新密码重新连接设备热点。": "Saved. Reconnect to the hotspot using the new password.",
+  "设备密钥和热点密码已更新。": "Device key and hotspot password updated.",
+  "设备离线": "Device offline",
+  "操作失败，请重试。": "The operation failed. Try again.",
+  "脚本已复制。": "Script copied.",
+  "无法访问剪贴板，可以下载脚本。": "Clipboard unavailable. You can download the script instead.",
+  "不支持此设备操作。": "Device operation not supported.",
+  "图纸名称无效。": "Invalid drawing name.",
+  "绘画速度档位无效。": "Invalid drawing speed setting.",
+  "连接不到 S3。请检查 IP 和 Wi-Fi。": "Could not reach the S3. Check its IP address and Wi-Fi connection.",
+  "S3 拒绝了这次操作。": "The S3 rejected this operation.",
+  "S3 返回了无效的状态。": "The S3 returned an invalid status.",
+  "搜索不可用，请检查应用的本地网络权限。": "Discovery unavailable. Check the app's local network permission.",
+  "板内图纸已达到张数上限。": "The S3 has reached its drawing limit.",
+  "板内剩余空间不足。": "The S3 is out of storage space.",
+  "清理板内图纸": "Manage drawings on the S3",
+  "取消": "Cancel",
+  "删除所选图纸": "Delete selected drawings",
+  "勾选要从 S3 删除的图纸。": "Select the drawings you want to delete from the S3.",
+  "重试上传": "Retry upload",
+  "删除所选并重试上传": "Delete selected and retry upload",
+  "板内没有可清理的图纸。": "There are no drawings to delete.",
+  "正在删除所选图纸…": "Deleting selected drawings…",
+  "正在重试上传…": "Retrying upload…",
+  "画笔": "Pencil",
+  "橡皮": "Eraser",
+  "吸色": "Eyedropper",
+  "填色": "Fill",
+  "平移": "Pan",
+  "撤销": "Undo",
+  "重做": "Redo",
+  "缩放": "Zoom",
+  "当前画笔": "Current color",
+  "图纸像素编辑画布": "Drawing editor canvas",
+  "图纸用色": "Colors used",
+  "按用量从少到多排列。点击颜色即可定位，也可用作画笔。": "Colors are ordered by pixel count. Select one to locate it or paint with it.",
+  "只看少量色": "Rare colors only",
+  "高亮选中色": "Highlight selected color",
+  "替换选中色": "Replace selected color with",
+  "替换全部同色": "Replace all matching pixels",
+  "按各处邻近颜色替换": "Replace with neighboring colors",
+  "应用并生成脚本": "Apply and generate script",
+  "没有符合条件的颜色。": "No matching colors.",
+  "透明": "Transparent",
+  "这些色块没有相邻的有色格子。": "These pixels have no colored neighbors.",
+  "正在生成脚本…": "Generating script…",
+  "设置笔刷": "Setting brush",
+  "换色": "Changing color",
+  "配置色盘": "Setting custom palette",
+  "点画": "Drawing dots",
+  "按住画笔": "Continuous stroke",
+  "移动光标": "Moving cursor",
+  "绘制线段": "Drawing line",
+  "重新定位": "Repositioning",
+  "关闭": "Close",
+  "模拟绘画画布": "Simulation canvas",
+  "重播": "Restart",
+  "播放": "Play",
+  "倍速": "Speed",
+  "模拟进度": "Simulation progress",
+  "虚拟手柄 · Friend Maker": "Virtual controller · Friend Maker",
+  "编辑布局": "Edit layout",
+  "结束编辑": "Finish editing",
+  "全屏": "Fullscreen",
+  "断开": "Disconnect",
+  "返回绘画": "Back to drawing",
+  "连接手柄": "Connect controller",
+  "触控手柄": "Touch controller",
+  "布局编辑": "Layout editor",
+  "拖动控件，或用位置和大小字段精确调整。横屏与竖屏分别保存。": "Drag a control or adjust its position and size. Portrait and landscape layouts are saved separately.",
+  "控件": "Control",
+  "横向 %": "Horizontal %",
+  "纵向 %": "Vertical %",
+  "大小 px": "Size (px)",
+  "显示": "Visible",
+  "完成编辑": "Done",
+  "恢复默认布局": "Reset layout",
+  "体感和手柄模式": "Motion and controller mode",
+  "连接后可查看当前手柄模式。": "Connect to see the current controller mode.",
+  "开启手机体感": "Enable phone motion",
+  "关闭手机体感": "Disable phone motion",
+  "校准陀螺仪": "Calibrate gyroscope",
+  "体感灵敏度": "Motion sensitivity",
+  "低": "Low",
+  "正常": "Normal",
+  "高": "High",
+  "很高": "Very high",
+  "手机传感器需要浏览器信任的 HTTPS。": "Phone sensors require HTTPS trusted by the browser.",
+  "打开 HTTPS 手柄": "Open HTTPS controller",
+  "下载本机证书": "Download device certificate",
+  "切换 USB 模式": "Change USB mode",
+  "截图": "Capture",
+  "浏览器没有保存布局，当前页面仍可使用。": "The browser did not save the layout. You can still use this page.",
+  "左摇杆": "Left stick",
+  "右摇杆": "Right stick",
+  "按下左摇杆": "Left stick click",
+  "按下右摇杆": "Right stick click",
+  "方向上": "D-pad up",
+  "方向下": "D-pad down",
+  "方向左": "D-pad left",
+  "方向右": "D-pad right",
+  "校准完成": "Calibration complete",
+  "正在读取手机运动数据": "Receiving motion data",
+  "手机体感已关闭": "Phone motion disabled",
+  "这个页面无法读取运动传感器。请打开已受信任的 HTTPS 手柄页。": "This page cannot read the motion sensors. Open the trusted HTTPS controller page.",
+  "浏览器未授予运动传感器权限。": "The browser denied motion sensor access.",
+  "等待读取手机运动数据…": "Waiting for motion data…",
+  "未收到手机运动数据，请检查浏览器传感器权限。": "No motion data received. Check the browser's motion sensor permission.",
+  "请把手机放稳，正在采集零点…": "Keep the phone still while the gyroscope calibrates…",
+  "已连接，可以操作": "Connected and ready",
+  "已连到 S3，等待 Switch 2 USB 手柄": "Connected to the S3. Waiting for the Switch 2 USB connection.",
+  "绘画或另一部手机正在使用手柄": "A drawing or another phone is using this controller.",
+  "设备密钥不正确": "Incorrect device key",
+  "已断开": "Disconnected",
+  "连接中断，正在尝试重新连接…": "Connection lost. Reconnecting…",
+  "切回兼容手柄（重启）": "Use compatible mode (restart)",
+  "试用 Switch 2 Pro 模式（重启）": "Try Switch 2 Pro mode (restart)",
+  "Switch 2 Pro 实验模式 · 可发送 C、GL、GR 和原生运动报告": "Experimental Switch 2 Pro mode · C, GL, GR, and native motion reports",
+  "兼容手柄 · 支持基础按键与双摇杆": "Compatible mode · Standard buttons and two analog sticks",
+  "S3 会重启并重新连接 Switch。现在切换 USB 手柄模式？": "The S3 will restart and reconnect to the Switch. Change the controller mode?",
+  "切换失败，请先结束绘画或其它输入会话。": "Could not change modes. Stop drawing or end the other controller session first.",
+  "S3 正在重启。重新连接后请确认 Switch 识别到手柄。": "The S3 is restarting. Check that the Switch recognizes it after reconnecting.",
+  "浏览器没有允许全屏。": "The browser did not allow fullscreen.",
+  "L + R 加入": "Join with L + R",
+  "在 Switch 2 打开「手柄 → 更改握法／顺序」，再点 L + R 加入。": "Open Controllers → Change Grip/Order on the Switch 2, then tap Join with L + R.",
+  "已发送 L + R。请在 Switch 2 确认手柄已加入。": "Sent L + R. Check that the controller joined on the Switch 2.",
+};
+
+const S3_DYNAMIC_PATTERNS = [
+  [/^(\d+) 像素$/u, (_, count) => `${count} px`],
+  [/^最多 (\d+) 色$/u, (_, count) => `Up to ${count} colors`],
+  [/^剩余 (.+)$/u, (_, size) => `Free ${size}`],
+  [/^(.+ · \d+ \/ \d+) 张$/u, (_, space) => `${space} drawings`],
+  [/^(\d+% · \d+ \/ \d+) 条(?: · (.+))?$/u, (_, progress, notes) =>
+    `${progress} commands${notes ? " · " + window.FriendMakerI18n.translateText(notes) : ""}`],
+  [/^当前绘画 · (.+)$/u, (_, name) => `Current drawing · ${name}`],
+  [/^上次绘画 · (.+)$/u, (_, name) => `Last drawing · ${name}`],
+  [/^(?:(.+) · )?绘制用时 (.+)$/u, (_, name, time) => `${name ? name + " · " : ""}Elapsed ${time}`],
+  [/^局域网地址 (.+)$/u, (_, url) => `LAN address ${url}`],
+  [/^本地设备名称 (.+)$/u, (_, host) => `Local hostname ${host}`],
+  [/^(\d+) 色 · (\d+) 笔 · (\d+) 条指令 · 预计 (\d+) (秒|分钟)$/u,
+    (_, colors, strokes, commands, time, unit) => `${colors} colors · ${strokes} strokes · ${commands} commands · about ${time} ${unit === "秒" ? "sec" : "min"}`],
+  [/^已保存 (.+)。可以在左侧开始绘制，或短按 S3 的 BOOT 键。$/u,
+    (_, name) => `Saved ${name}. Start drawing from the device panel or tap BOOT on the S3.`],
+  [/^已删除 (\d+) 张图纸。$/u, (_, count) => `Deleted ${count} ${count === "1" ? "drawing" : "drawings"}.`],
+  [/^已删除 (\d+) 张。(?: (.+))?$/u, (_, count, rest) =>
+    `Deleted ${count} ${count === "1" ? "drawing" : "drawings"}.${rest ? " " + window.FriendMakerI18n.translateText(rest) : ""}`],
+  [/^已选 (\d+) 张(?: · 脚本共 (.+))?$/u, (_, count, size) => `Selected ${count}${size ? " · " + size + " of scripts" : ""}`],
+  [/^本次上传 (.+)，请勾选要删除的图纸。$/u, (_, size) => `This upload is ${size}. Select the drawings to delete.`],
+  [/^(#[0-9A-F]+ · \d+) 格$/iu, (_, quantity) => `${quantity} px`],
+  [/^刷写工具退出，代码 (\d+)。$/u, (_, code) => `The flashing tool exited with code ${code}.`],
+];
+
+window.FriendMakerLocaleCatalog = {
+  translations: S3_TRANSLATIONS_EN,
+  patterns: S3_DYNAMIC_PATTERNS,
+  preferBrowserLanguage: true,
+};
+
+(() => {
+const LANGUAGE_STORAGE_KEY = "friend-maker.language";
+const SOURCE_LANGUAGE = "zh-CN";
+const ENGLISH_LANGUAGE = "en";
+const { translations, patterns, preferBrowserLanguage } = window.FriendMakerLocaleCatalog;
+const DEFAULT_LANGUAGE = SOURCE_LANGUAGE;
+
+const ATTRIBUTE_NAMES = [
+  "aria-label",
+  "title",
+  "placeholder",
+  "content",
+  "title",
+  "data-empty-log",
+  "alt",
+];
+const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT"]);
+const elementAttributeSources = new WeakMap();
+const textSources = new WeakMap();
+const textTranslations = new WeakMap();
+const listeners = new Set();
+let mutationObserver = null;
+let activeLanguage = DEFAULT_LANGUAGE;
+let initialized = false;
+
+function normalizeLanguage(language) {
+  if (language === "zh" || language === "zh-CN" || language === "zh-Hans") {
+    return SOURCE_LANGUAGE;
+  }
+
+  if (/^en(?:-|$)/iu.test(language ?? "")) {
+    return ENGLISH_LANGUAGE;
+  }
+
+  return DEFAULT_LANGUAGE;
+}
+
+function readInitialLanguage() {
+  const params = new URLSearchParams(window.location.search);
+  const requestedLanguage = params.get("lng") || params.get("lang");
+  let storedLanguage;
+  try { storedLanguage = window.localStorage?.getItem(LANGUAGE_STORAGE_KEY); } catch {}
+  return normalizeLanguage(requestedLanguage || storedLanguage ||
+    (preferBrowserLanguage && !/^zh(?:-|$)/iu.test(navigator.language) ? ENGLISH_LANGUAGE : DEFAULT_LANGUAGE));
+}
+
+function translateExact(value) {
+  const translated = window.i18next.t(value, { defaultValue: value });
+  return translated === value ? null : translated;
+}
+
+function applyPattern(value) {
+  for (const [pattern, replacement] of patterns) {
+    const match = value.match(pattern);
+
+    if (!match) {
+      continue;
+    }
+
+    return typeof replacement === "function"
+      ? replacement(...match)
+      : value.replace(pattern, replacement);
+  }
+
+  return value;
+}
+
+function preserveOuterWhitespace(source, translated) {
+  const leading = source.match(/^\s*/u)?.[0] ?? "";
+  const trailing = source.match(/\s*$/u)?.[0] ?? "";
+  return `${leading}${translated}${trailing}`;
+}
+
+function translateText(value) {
+  if (typeof value !== "string" || value.length === 0 || activeLanguage === SOURCE_LANGUAGE) {
+    return value;
+  }
+
+  const normalized = value.trim().replace(/\s+/gu, " ");
+  const translated = normalized && translateExact(normalized);
+  if (translated) return preserveOuterWhitespace(value, translated);
+
+  if (value.includes("\n")) {
+    return value
+      .split("\n")
+      .map((line) => translateText(line))
+      .join("\n");
+  }
+
+  const bracketMatch = value.match(/^(\[[^\]]+\]\s*)(.*)$/u);
+  if (bracketMatch) {
+    return `${bracketMatch[1]}${translateText(bracketMatch[2])}`;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return value;
+  }
+
+  const patterned = applyPattern(trimmed);
+  if (patterned !== trimmed) {
+    return preserveOuterWhitespace(value, patterned);
+  }
+
+  if (/[。！？]/u.test(trimmed)) {
+    const parts = trimmed.match(/[^。！？]+[。！？]?/gu) ?? [];
+
+    if (parts.length > 1) {
+      const translatedParts = parts.map((part) => translateText(part.trim()));
+      if (translatedParts.some((part, index) => part !== parts[index].trim())) {
+        return preserveOuterWhitespace(value, translatedParts.join(" "));
+      }
+    }
+  }
+
+  return preserveOuterWhitespace(value, trimmed);
+}
+
+function shouldSkipNode(node) {
+  const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  return !element || SKIP_TAGS.has(element.tagName) || element.closest("[data-i18n-ignore]");
+}
+
+function translateTextNode(node) {
+  if (shouldSkipNode(node)) {
+    return;
+  }
+
+  const currentValue = node.nodeValue ?? "";
+  const previousSource = textSources.get(node);
+  const previousTranslation = textTranslations.get(node);
+  const sourceValue =
+    previousSource && currentValue === previousTranslation
+      ? previousSource
+      : currentValue;
+
+  textSources.set(node, sourceValue);
+
+  const nextValue = activeLanguage === SOURCE_LANGUAGE ? sourceValue : translateText(sourceValue);
+  textTranslations.set(node, nextValue);
+
+  if (currentValue !== nextValue) {
+    node.nodeValue = nextValue;
+  }
+}
+
+function translateElementAttributes(element) {
+  if (shouldSkipNode(element)) {
+    return;
+  }
+
+  let sources = elementAttributeSources.get(element);
+  if (!sources) elementAttributeSources.set(element, sources = new Map());
+  for (const attributeName of ATTRIBUTE_NAMES) {
+    if (!element.hasAttribute(attributeName)) {
+      continue;
+    }
+
+    const currentValue = element.getAttribute(attributeName) ?? "";
+    const previous = sources.get(attributeName);
+    const source = currentValue === previous?.translated ? previous.source : currentValue;
+    const nextValue = translateText(source);
+    sources.set(attributeName, { source, translated: nextValue });
+
+    if (currentValue !== nextValue) {
+      element.setAttribute(attributeName, nextValue);
+    }
+  }
+}
+
+function translateSubtree(root = document.body) {
+  if (!root) {
+    return;
+  }
+
+  if (root.nodeType === Node.TEXT_NODE) {
+    translateTextNode(root);
+    return;
+  }
+
+  if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) {
+    return;
+  }
+
+  if (root.nodeType === Node.ELEMENT_NODE) {
+    translateElementAttributes(root);
+  }
+
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+
+  while (node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      translateTextNode(node);
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      translateElementAttributes(node);
+    }
+
+    node = walker.nextNode();
+  }
+}
+
+function observeDom() {
+  if (mutationObserver) {
+    mutationObserver.disconnect();
+  }
+
+  mutationObserver = new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      if (mutation.type === "characterData") {
+        translateTextNode(mutation.target);
+        continue;
+      }
+
+      if (mutation.type === "attributes") {
+        translateElementAttributes(mutation.target);
+        continue;
+      }
+
+      mutation.addedNodes.forEach((node) => translateSubtree(node));
+    }
+  });
+
+  mutationObserver.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ATTRIBUTE_NAMES,
+  });
+}
+
+function syncLanguageControls() {
+  document.querySelectorAll("[data-language-select]").forEach((select) => {
+    select.value = activeLanguage;
+  });
+}
+
+function notifyLanguageChanged() {
+  listeners.forEach((listener) => listener(activeLanguage));
+}
+
+async function changeLanguage(language) {
+  activeLanguage = normalizeLanguage(language);
+  await window.i18next.changeLanguage(activeLanguage);
+  try { window.localStorage?.setItem(LANGUAGE_STORAGE_KEY, activeLanguage); } catch {}
+  if (preferBrowserLanguage) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("lang") || url.searchParams.has("lng")) {
+      url.searchParams.delete("lng");
+      url.searchParams.set("lang", activeLanguage);
+      window.history.replaceState(null, "", url);
+    }
+    void window.friendMakerWindow?.setS3Language?.(activeLanguage).catch(() => {});
+  }
+  document.documentElement.lang = activeLanguage;
+  translateSubtree(document.documentElement);
+  syncLanguageControls();
+  notifyLanguageChanged();
+}
+
+function setupLanguageControls() {
+  document.querySelectorAll("[data-language-select]").forEach((select) => {
+    select.addEventListener("change", () => {
+      void changeLanguage(select.value);
+    });
+  });
+  syncLanguageControls();
+}
+
+async function init() {
+  if (initialized) {
+    return window.i18next.t.bind(window.i18next);
+  }
+
+  activeLanguage = readInitialLanguage();
+  await window.i18next.init({
+    lng: activeLanguage,
+    fallbackLng: preferBrowserLanguage ? false : "en",
+    supportedLngs: [SOURCE_LANGUAGE, ENGLISH_LANGUAGE],
+    resources: {
+      en: { translation: translations },
+      "zh-CN": { translation: {} },
+    },
+    ...(preferBrowserLanguage ? { keySeparator: false, nsSeparator: false } : {}),
+    interpolation: { escapeValue: false },
+  });
+  initialized = true;
+  document.documentElement.lang = activeLanguage;
+  setupLanguageControls();
+  translateSubtree(document.documentElement);
+  observeDom();
+  return window.i18next.t.bind(window.i18next);
+}
+
+window.FriendMakerI18n = {
+  get language() {
+    return activeLanguage;
+  },
+  ready: init(),
+  changeLanguage,
+  onLanguageChanged(listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  refresh: () => translateSubtree(document.documentElement),
+  t: (key, options) => window.i18next.t(key, { defaultValue: key, ...(options ?? {}) }),
+  translateText,
+};
+
+})();
+)S3Locale";
+extern const size_t kS3LocaleScriptLength = sizeof(kS3LocaleScript) - 1;

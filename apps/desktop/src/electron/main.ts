@@ -16,6 +16,15 @@ const s3DataRoot = isS3Edition ? process.env.FRIENDMAKER_S3_DATA_ROOT?.trim() : 
 
 let mainWindow: BrowserWindow | null = null;
 let webServer: WebServerHandle | null = null;
+let s3Language: "en" | "zh-CN" | undefined;
+
+function s3LanguageFile(): string {
+  return path.join(s3DataRoot ?? app.getPath("userData"), "language");
+}
+
+function defaultS3Language(): "en" | "zh-CN" {
+  return /^zh(?:-|$)/iu.test(app.getLocale()) ? "zh-CN" : "en";
+}
 
 function getWindowFromSender(event: Electron.IpcMainInvokeEvent): BrowserWindow | null {
   return BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
@@ -217,14 +226,20 @@ async function createMainWindow(): Promise<void> {
     });
   }
 
-  await mainWindow.loadURL(webServer.url);
+  const url = new URL(webServer.url);
+  if (isS3Edition) {
+    const saved = await readFile(s3LanguageFile(), "utf8").catch(() => "");
+    s3Language = saved === "en" || saved === "zh-CN" ? saved : defaultS3Language();
+    url.searchParams.set("lang", s3Language);
+  }
+  await mainWindow.loadURL(url.href);
 }
 
 function showS3FlashInProgress(): void {
   if (!mainWindow) return;
   void dialog.showMessageBox(mainWindow, {
-    message: "S3 正在刷写固件",
-    detail: "刷写完成后即可关闭 Friend Maker S3。",
+    message: s3Language === "en" ? "Updating S3 firmware" : "S3 正在刷写固件",
+    detail: s3Language === "en" ? "Close Friend Maker S3 after flashing finishes." : "刷写完成后即可关闭 Friend Maker S3。",
   });
 }
 
@@ -239,6 +254,14 @@ const hasLock = app.requestSingleInstanceLock();
 if (!hasLock) {
   app.quit();
 } else {
+  ipcMain.handle("friend-maker-window:set-s3-language", async (event, language: unknown) => {
+    if (!isS3Edition || event.sender !== mainWindow?.webContents || (language !== "en" && language !== "zh-CN")) return;
+    s3Language = language;
+    const destination = s3LanguageFile();
+    await mkdir(path.dirname(destination), { recursive: true });
+    await writeFile(destination, language, "utf8");
+  });
+
   ipcMain.handle("friend-maker-window:minimize", (event) => {
     getWindowFromSender(event)?.minimize();
   });
@@ -289,7 +312,8 @@ if (!hasLock) {
       const message = error instanceof Error ? error.message : String(error);
       void dialog.showMessageBox({
         type: "error",
-        title: "Friend Maker 启动失败",
+        title: isS3Edition && (s3Language ?? defaultS3Language()) === "en"
+          ? "Friend Maker could not start" : "Friend Maker 启动失败",
         message,
       });
       app.quit();

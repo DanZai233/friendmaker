@@ -51,7 +51,7 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
 </style>
 </head>
 <body><main>
-<header><h1>Friend Maker <span class="small">ESP32-S3</span></h1><span id="usb">等待连接</span><a id="gamepad" href="/gamepad">虚拟手柄</a></header>
+<header><h1>Friend Maker <span class="small">ESP32-S3</span></h1><span id="usb">等待连接</span><a id="gamepad" href="/gamepad">虚拟手柄</a><select data-language-select aria-label="界面语言"><option value="zh-CN" lang="zh-CN" data-i18n-ignore>简体中文</option><option value="en" lang="en">English</option></select></header>
 <section id="login">
   <form id="key-form">
     <label for="key">设备密钥</label>
@@ -190,12 +190,18 @@ background:repeating-conic-gradient(#edf1ee 0% 25%,#fff 0% 50%) 50% / 18px 18px}
   </details>
 </div>
 </main>
+<script src="/locale.js"></script>
 <script src="/drawing.js"></script>
 <script>
 const el = (id) => document.getElementById(id);
 const {formatBytes, formatDrawingProgress, formatElapsed, formatJobLabel} = window.FriendMakerStatus;
 const {capacityIssue, capacityMessage, showCleanup, uploadCapacityIssue} = window.FriendMakerCleanup;
-el("gamepad").href = "http://" + location.hostname + ":81/gamepad";
+const i18n = window.FriendMakerI18n;
+function updateGamepadLink() {
+  el("gamepad").href = "http://" + location.hostname + ":81/gamepad?lang=" + (i18n?.language || "zh-CN");
+}
+updateGamepadLink();
+i18n?.onLanguageChanged(updateGamepadLink);
 let key = sessionStorage.getItem("deviceKey") || "";
 let working = false;
 let polling = false;
@@ -232,6 +238,7 @@ async function call(path, body) {
 function render(status) {
   current = status;
   el("usb").textContent = status.usb ? "USB 已连接" : "USB 未连接";
+  el("active").toggleAttribute("data-i18n-ignore", Boolean(status.selected));
   el("active").textContent = status.selected || "未选择图纸";
   el("mode").textContent = states[status.state] || status.state;
   el("progress").max = status.total || 1;
@@ -282,7 +289,11 @@ async function refresh(reloadLibrary = false) {
 }
 async function list() {
   library = await call("library");
-  const options = library.jobs.map((job) => new Option(formatJobLabel(job), job.name));
+  const options = library.jobs.map((job) => {
+    const option = new Option(formatJobLabel(job), job.name);
+    option.dataset.i18nIgnore = "";
+    return option;
+  });
   el("jobs").replaceChildren(new Option("选择图纸", ""), ...options);
   el("storage-details").hidden = !library.storage;
   if (library.storage) {

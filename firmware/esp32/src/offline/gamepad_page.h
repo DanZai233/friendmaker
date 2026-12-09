@@ -17,6 +17,7 @@ button,select,input{font:inherit;color:var(--text);background:#27343e;border:1px
 input[type=checkbox]{min-height:auto;accent-color:var(--accent)}button{cursor:pointer}button:disabled{opacity:.55;cursor:default}
 button.primary{background:var(--accent);color:#112c26;border-color:var(--accent);font-weight:700}a{color:var(--accent)}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 #status,small{color:var(--muted)}#status{font-size:.86rem;margin:.2rem 0 .55rem}#motion-status{min-height:1.25em}#login,#edit-tools,details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:.7rem;margin-bottom:.65rem}
+#pair-tools{margin-bottom:.55rem}#pair-note{flex:1;min-width:11rem}
 #stage{position:relative;height:clamp(310px,59vh,550px);border:1px solid var(--line);border-radius:19px;isolation:isolate;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:radial-gradient(ellipse at 50% 15%,#27343e 0,#1a232b 52%,#151e25 100%)}
 #stage::before{content:"";position:absolute;inset:50% 16%;border-top:1px solid #42525d44;pointer-events:none}
 .pad-control{position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);border-radius:50%;padding:0;border:1px solid #526572;background:#2b3a45;color:#f5fcff;font-weight:700;letter-spacing:.01em;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -31,13 +32,17 @@ details{margin-top:.65rem}summary{cursor:pointer;font-weight:650}details p{margi
 </style>
 </head>
 <body><main>
-<header><h1>虚拟手柄</h1><div class="row"><button id="edit" type="button">编辑布局</button><button id="full" type="button" hidden>全屏</button><button id="disconnect" type="button" hidden>断开</button><a id="back" href="/">返回绘画</a></div></header>
+<header><h1>虚拟手柄</h1><div class="row"><button id="edit" type="button">编辑布局</button><button id="full" type="button" hidden>全屏</button><button id="disconnect" type="button" hidden>断开</button><a id="back" href="/">返回绘画</a><select data-language-select aria-label="界面语言"><option value="zh-CN" lang="zh-CN" data-i18n-ignore>简体中文</option><option value="en" lang="en">English</option></select></div></header>
 <p id="status" role="status" aria-live="polite">等待连接</p>
 <form id="login" class="row">
   <label for="key">设备密钥</label>
   <input id="key" type="password" required minlength="8" maxlength="32" autocapitalize="off" autocomplete="off">
   <button class="primary">连接手柄</button>
 </form>
+<div id="pair-tools" class="row" hidden>
+  <button id="join" class="primary" type="button" disabled>L + R 加入</button>
+  <small id="pair-note">在 Switch 2 打开「手柄 → 更改握法／顺序」，再点 L + R 加入。</small>
+</div>
 <div id="stage" aria-label="触控手柄"></div>
 <section id="edit-tools" hidden>
   <h2>布局编辑</h2>
@@ -62,4 +67,4 @@ details{margin-top:.65rem}summary{cursor:pointer;font-weight:650}details p{margi
   <p id="motion-status" role="status"><small>手机传感器需要浏览器信任的 HTTPS。</small></p>
   <div class="row"><a id="https" hidden>打开 HTTPS 手柄</a><a id="trust" href="/trust.cer" hidden>下载本机证书</a><button id="mode" type="button" disabled>切换 USB 模式</button></div>
 </details>
-</main><script src="/gamepad.js"></script></body></html>)PAD";
+</main><script src="/locale.js"></script><script src="/gamepad.js"></script></body></html>)PAD";

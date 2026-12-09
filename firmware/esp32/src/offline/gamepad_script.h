@@ -14,7 +14,7 @@ const definitions = [
   ["l","L",4,17,16,54,"shoulder"], ["r","R",5,83,16,54,"shoulder"],
   ["zl","ZL",6,6,16,54,"shoulder"], ["zr","ZR",7,94,16,54,"shoulder"],
   ["plus","＋",8,59,13,41,"system"], ["minus","－",9,41,13,41,"system"],
-  ["home","HOME",10,59,34,43,"system"], ["capture","截图",11,41,34,43,"system"],
+  ["home","HOME",10,59,34,43,"system"], ["capture","▣",11,41,34,43,"system"],
   ["l3","L3",12,30,36,39,"system"], ["r3","R3",13,68,82,39,"system"],
   ["up","↑",14,24,60,40,""], ["down","↓",15,24,84,40,""],
   ["left","←",16,17,72,40,""], ["right","→",17,31,72,40,""],
@@ -36,6 +36,7 @@ const keyButtons = new Map();
 const axes = [128,128,128,128];
 const motion = new Int16Array(6);
 const bias = [0,0,0];
+const joinMask = (1 << 4) | (1 << 5);
 let orientation = landscape.matches ? "landscape" : "portrait";
 let layout = readLayout();
 let selected = "a";
@@ -44,8 +45,13 @@ let link = null;
 let authenticated = false;
 let native = false;
 let connected = false;
+let wantConnection = false;
+let retryTimer;
+let retryDelay = 500;
+let joinTimer;
 let motionEnabled = false;
 let motionAt = 0;
+let lastMotionFrame = 0;
 let calibration = null;
 let motionWatch;
 let deviceKey = sessionStorage.getItem("deviceKey") || "";
@@ -89,7 +95,7 @@ function drawLayout() {
     button.style.height = height + "px";
     button.style.left = clamp(item.x * area.width / 100, width / 2, area.width - width / 2) + "px";
     button.style.top = clamp(item.y * area.height / 100, height / 2, area.height - height / 2) + "px";
-    button.hidden = !item.visible && !editing;
+    button.hidden = !editing && (!item.visible || (button.dataset.extra === "true" && !native));
     button.classList.toggle("dim", !item.visible);
     button.classList.toggle("selected", editing && selected === id);
     button.disabled = !editing && (!connected || (button.dataset.extra === "true" && !native));
@@ -100,10 +106,11 @@ function drawLayout() {
   byId("top").value = Math.round(item.y);
   byId("size").value = item.size;
   byId("visible").checked = item.visible;
+  byId("join").disabled = !connected || editing || joinTimer !== undefined;
 }
 
 function buttonMask() {
-  let mask = 0;
+  let mask = joinTimer === undefined ? 0 : joinMask;
   for (const item of [...pointers.values(), ...keyButtons.values()]) {
     if (item.bit != null) mask |= 1 << item.bit;
   }
@@ -124,6 +131,7 @@ function sendFrame() {
 
 function renderPresses() {
   const held = new Set([...pointers.values(),...keyButtons.values()].map((item) => item.id));
+  if (joinTimer !== undefined) { held.add("l"); held.add("r"); }
   for (const [id, button] of controls) button.classList.toggle("is-down", !editing && held.has(id));
 }
 
@@ -134,15 +142,33 @@ function centerStick(id) {
 }
 
 function clearInput() {
+  clearTimeout(joinTimer);
+  joinTimer = undefined;
   pointers.clear();
   keyButtons.clear();
   centerStick("ls");
   centerStick("rs");
   motion.fill(0);
   motionAt = 0;
+  lastMotionFrame = 0;
+  byId("join").disabled = !connected || editing;
   renderPresses();
   sendFrame();
 }
+
+byId("join").onclick = () => {
+  if (!connected || editing || joinTimer !== undefined) return;
+  joinTimer = setTimeout(() => {
+    joinTimer = undefined;
+    renderPresses();
+    drawLayout();
+    sendFrame();
+    byId("pair-note").textContent = "已发送 L + R。请在 Switch 2 确认手柄已加入。";
+  }, 280);
+  renderPresses();
+  drawLayout();
+  sendFrame();
+};
 
 function applyPointer(event, item) {
   if (editing) {
@@ -177,7 +203,8 @@ for (const definition of definitions) {
   button.className = "pad-control " + style;
   button.dataset.extra = String(bit >= 18);
   button.setAttribute("aria-label", ({
-    ls:"左摇杆",rs:"右摇杆",l3:"按下左摇杆",r3:"按下右摇杆",up:"方向上",down:"方向下",left:"方向左",right:"方向右",
+    capture:"截图",ls:"左摇杆",rs:"右摇杆",l3:"按下左摇杆",r3:"按下右摇杆",
+    up:"方向上",down:"方向下",left:"方向左",right:"方向右",
   })[id] || label);
   const target = style === "stick" ? button.appendChild(document.createElement("span")) : button;
   if (target !== button) target.className = "knob";
@@ -286,6 +313,10 @@ function receiveMotion(event) {
     motion[i+3] = calibration ? 0 : clamp(Math.round((sample - bias[i]) * 14.3 * sensitivity), -32768,32767);
   });
   motionAt = performance.now();
+  if (motionAt - lastMotionFrame >= 1000 / 60) {
+    lastMotionFrame = motionAt;
+    sendFrame();
+  }
 }
 byId("motion").onclick = async () => {
   if (motionEnabled) { disableMotion(); byId("motion-status").textContent = "手机体感已关闭"; sendFrame(); return; }
@@ -319,8 +350,10 @@ function setStatus(message) {
   if (message.native !== undefined) native = message.native;
   byId("status").textContent = ({
     ready:"已连接，可以操作",usb:"已连到 S3，等待 Switch 2 USB 手柄",busy:"绘画或另一部手机正在使用手柄",
-    denied:"设备密钥不正确",offline:"已断开",connecting:"正在连接…",
+    denied:"设备密钥不正确",offline:"已断开",connecting:"正在连接…",reconnecting:"连接中断，正在尝试重新连接…",
   })[message.status] || message.status;
+  byId("pair-tools").hidden = !connected;
+  byId("disconnect").hidden = !wantConnection;
   byId("motion").disabled = !connected || !native;
   byId("mode").disabled = !authenticated || message.status === "busy";
   byId("mode").textContent = native ? "切回兼容手柄（重启）" : "试用 Switch 2 Pro 模式（重启）";
@@ -331,7 +364,7 @@ function setStatus(message) {
   drawLayout();
 }
 
-function disconnect() {
+function closeConnection() {
   clearInput();
   disableMotion();
   authenticated = false;
@@ -342,14 +375,37 @@ function disconnect() {
   byId("disconnect").hidden = true;
   setStatus({status:"offline"});
 }
+
+function disconnect() {
+  wantConnection = false;
+  clearTimeout(retryTimer);
+  retryTimer = undefined;
+  closeConnection();
+}
+
+function reconnect() {
+  if (!wantConnection || document.hidden || link || retryTimer !== undefined) return;
+  setStatus({status:"reconnecting"});
+  retryTimer = setTimeout(() => {
+    retryTimer = undefined;
+    connect();
+  }, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 5000);
+}
+
 function connect() {
-  if (link || !deviceKey) return;
+  if (link || !deviceKey || !wantConnection || document.hidden) return;
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const active = new WebSocket(protocol + "//" + location.host + "/input");
   link = active;
   setStatus({status:"connecting"});
   active.onopen = () => { if (link === active) active.send(deviceKey); };
-  active.onerror = () => { if (link === active) { disconnect(); byId("status").textContent = "无法连接到 S3 手柄服务"; } };
+  const connectionLost = () => {
+    if (link !== active) return;
+    closeConnection();
+    reconnect();
+  };
+  active.onerror = active.onclose = connectionLost;
   active.onmessage = (event) => {
     if (link !== active) return;
     const value = JSON.parse(event.data);
@@ -362,6 +418,7 @@ function connect() {
     }
     if (!authenticated) {
       authenticated = true;
+      retryDelay = 500;
       sessionStorage.setItem("deviceKey",deviceKey);
       byId("login").hidden = true;
       byId("disconnect").hidden = false;
@@ -369,16 +426,18 @@ function connect() {
     if (value.status !== "ready" && connected) { clearInput(); disableMotion(); }
     setStatus(value);
   };
-  active.onclose = () => { if (link === active) disconnect(); };
 }
 byId("login").onsubmit = (event) => {
   event.preventDefault();
   deviceKey = byId("key").value.trim();
+  wantConnection = true;
+  retryDelay = 500;
   connect();
 };
 byId("disconnect").onclick = disconnect;
 byId("mode").onclick = async () => {
-  if (!confirm("S3 会重启并重新连接 Switch。现在切换 USB 手柄模式？")) return;
+  const question = "S3 会重启并重新连接 Switch。现在切换 USB 手柄模式？";
+  if (!confirm(window.FriendMakerI18n?.translateText(question) ?? question)) return;
   byId("mode").disabled = true;
   try {
     const res = await fetch("/mode", {
@@ -389,18 +448,28 @@ byId("mode").onclick = async () => {
     byId("status").textContent = "S3 正在重启。重新连接后请确认 Switch 识别到手柄。";
   } catch (error) { byId("status").textContent = error.message; byId("mode").disabled = false; }
 };
-byId("back").href = "http://" + location.hostname + "/";
-byId("https").href = "https://" + location.hostname + "/gamepad";
+const i18n = window.FriendMakerI18n;
+function updateLanguageLinks() {
+  const query = "?lang=" + (i18n?.language || "zh-CN");
+  byId("back").href = "http://" + location.hostname + "/" + query;
+  byId("https").href = "https://" + location.hostname + "/gamepad" + query;
+}
+updateLanguageLinks();
+i18n?.onLanguageChanged(updateLanguageLinks);
 byId("https").hidden = location.protocol === "https:";
 byId("trust").hidden = location.protocol === "https:";
 byId("full").hidden = !document.documentElement.requestFullscreen;
 byId("full").onclick = () => (
   document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
 ).catch(() => { byId("status").textContent = "浏览器没有允许全屏。"; });
-document.addEventListener("visibilitychange",() => { if (document.hidden) disconnect(); });
-window.addEventListener("pagehide",disconnect);
+document.addEventListener("visibilitychange",() => {
+  if (document.hidden) closeConnection();
+  else reconnect();
+});
+window.addEventListener("pagehide",closeConnection);
+window.addEventListener("pageshow",reconnect);
 window.addEventListener("blur",clearInput);
 setInterval(() => { if (!document.hidden) sendFrame(); },100);
 drawLayout();
-if (deviceKey) { byId("key").value = deviceKey; connect(); }
+if (deviceKey) { byId("key").value = deviceKey; wantConnection = true; connect(); }
 )PADJS";

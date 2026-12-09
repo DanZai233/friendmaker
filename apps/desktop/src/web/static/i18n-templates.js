@@ -1,0 +1,48 @@
+const TEMPLATE_LABELS_EN = {
+  "无模板（正方形）": "No template (square)",
+  "无袖背心": "Sleeveless top",
+  "高礼帽": "Top hat",
+  "短袖上衣（短摆）": "Short-sleeve top (short hem)",
+  "短袖上衣（直摆）": "Short-sleeve top (straight hem)",
+  "短袖连衣短裙": "Short-sleeve mini dress",
+  "圆顶针织帽": "Round knit cap",
+  "短袖上衣（宽摆）": "Short-sleeve top (wide hem)",
+  "短袖上衣（收摆）": "Short-sleeve top (tapered hem)",
+  "A 字短裙": "A-line skirt",
+  "直摆短裙": "Straight mini skirt",
+  "长袖长袍": "Long-sleeve robe",
+  "泡袖连衣裙": "Puff-sleeve dress",
+  "宽摆半裙": "Wide skirt",
+  "短裙下摆": "Mini-skirt hem",
+  "长裤": "Long pants",
+  "帽檐圆帽": "Brimmed round hat",
+  "直筒裙摆": "Straight skirt hem",
+  "竖向长幅 A": "Vertical banner A",
+  "横向长幅 A": "Horizontal banner A",
+  "横向长幅 B": "Horizontal banner B",
+  "竖向长幅 B": "Vertical banner B",
+  "三尖窗格": "Triple-point window",
+  "四尖连带": "Four-point ribbon",
+  "双尖圆章": "Double-point medallion",
+  "顶部圆章": "Top medallion",
+  "T 字画布": "T-shaped canvas",
+  "悬浮圆章": "Floating medallion",
+  "半圆碗形": "Semicircle bowl",
+  "折角徽章": "Folded-corner badge",
+  "连续菱格": "Diamond repeat",
+  "同心圆盘": "Concentric disk",
+  "横向双圆": "Horizontal double circle",
+  "纵向双圆": "Vertical double circle",
+};
+
+const TEMPLATE_CATEGORY_LABELS_EN = {
+  "上衣 / 长衣": "Tops / long clothes",
+  "裙装 / 衣摆": "Dresses / hems",
+  "下装": "Bottoms",
+  "帽子": "Hats",
+  "几何 / 特殊": "Geometry / special",
+  "默认": "Default",
+};
+
+
+window.FriendMakerTemplateLabels = {...TEMPLATE_LABELS_EN, ...TEMPLATE_CATEGORY_LABELS_EN};

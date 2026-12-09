@@ -12,12 +12,16 @@
   <header class="topbar">
     <div class="wordmark">
       <strong>Friend Maker S3</strong>
-      <span>Switch 2 无线绘图</span>
+      <span>Switch 2 Wi-Fi 绘图</span>
     </div>
     <nav aria-label="工作区">
       <button type="button" data-view="studio" aria-current="page">绘图工作台</button>
       <button type="button" data-view="firmware">刷写固件</button>
     </nav>
+    <select class="language-select" data-language-select aria-label="界面语言">
+      <option value="zh-CN" lang="zh-CN" data-i18n-ignore>简体中文</option>
+      <option value="en" lang="en">English</option>
+    </select>
   </header>
 
   <main class="shell">
@@ -208,7 +212,7 @@
             </div>
           </form>
           <p id="flash-note" class="feedback" role="status"></p>
-          <p id="setup-key-row" class="hint" hidden>热点密码和设备密钥 <code id="setup-key"></code></p>
+          <p id="setup-key-row" class="hint" hidden>热点密码和设备密钥 <code id="setup-key" data-i18n-ignore></code></p>
         </section>
         <section class="card flash-progress">
           <div class="card-heading"><h2>刷写记录</h2><span id="flash-state" class="badge">待执行</span></div>
@@ -218,5 +222,9 @@
       </div>
     </section>
   </main>
+  <script src="/vendor/i18next.min.js"></script>
+  <script src="/i18n-templates.js"></script>
+  <script src="/s3I18n.js"></script>
+  <script src="/i18n-runtime.js"></script>
 </body>
 </html>

@@ -30,7 +30,16 @@ const settings = el("convert");
 const deviceNote = el("device-note");
 const drawingNote = el("drawing-note");
 const flashNote = el("flash-note");
+const i18n = window.FriendMakerI18n;
 document.documentElement.dataset.platform = window.friendMakerWindow?.platform ?? "browser";
+
+function updateDeviceLinks() {
+  if (!state.session) return;
+  const query = `?lang=${i18n?.language ?? "zh-CN"}`;
+  el("control-link").href = `http://${state.session.address}/${query}`;
+  el("gamepad-link").href = `http://${state.session.address}:81/gamepad${query}`;
+}
+i18n?.onLanguageChanged(updateDeviceLinks);
 
 async function request(url, body) {
   const response = await fetch(url, body === undefined ? undefined : {
@@ -112,8 +121,7 @@ function render() {
     speedSelect.value = drawingSpeed();
     speedSelect.disabled = !speedSupported || state.controlling || !isIdle();
     for (const option of speedSelect.options) option.disabled = !canvasSpeed && option.value !== "script";
-    el("control-link").href = `http://${state.session.address}/`;
-    el("gamepad-link").href = `http://${state.session.address}:81/gamepad`;
+    updateDeviceLinks();
     const allowed = {
       start: isIdle() && device.usb && device.selected,
       pause: device.state === "running",
@@ -176,7 +184,11 @@ async function deviceRequest(session, action, params) {
 function renderJobs() {
   const select = el("jobs");
   select.replaceChildren(new Option(state.jobs.length ? "选择图纸" : "没有图纸", ""));
-  for (const job of state.jobs) select.add(new Option(formatJobLabel(job), job.name));
+  for (const job of state.jobs) {
+    const option = new Option(formatJobLabel(job), job.name);
+    option.dataset.i18nIgnore = "";
+    select.add(option);
+  }
   select.value = state.device?.selected || "";
   if (select.selectedIndex < 0) select.selectedIndex = 0;
 }
@@ -511,6 +523,7 @@ el("paste-form").onsubmit = (event) => {
 };
 
 const flashForm = el("flash-form");
+let lastFlashLog;
 const flashMode = () => flashForm.querySelector('input[name="flash-mode"]:checked').value;
 const labels = { idle: "待执行", running: "刷写中", succeeded: "已完成", failed: "失败" };
 
@@ -533,7 +546,8 @@ function renderFlash(flash) {
   el("flash-stage").textContent = flash.stage || "选择 USB 串口后开始刷写。";
   const log = el("flash-log");
   const nextLog = flash.lines.join("\n") || "等待刷写";
-  if (log.textContent !== nextLog) {
+  if (lastFlashLog !== nextLog) {
+    lastFlashLog = nextLog;
     log.textContent = nextLog;
     log.scrollTop = log.scrollHeight;
   }

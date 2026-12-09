@@ -18,7 +18,14 @@ test("the S3 workspace serves its own UI and proxies only supported device contr
   assert.match(home, /<title>Friend Maker S3<\/title>/u);
   assert.match(home, /\/s3\.js/u);
   assert.match(home, /刷入内置固件/u);
+  assert.match(home, /data-language-select/u);
   assert.doesNotMatch(home, /蓝牙|手柄测试|Windows/u);
+  for (const asset of ["/vendor/i18next.min.js", "/i18n-templates.js", "/s3I18n.js", "/i18n-runtime.js"]) {
+    const response = await localFetch(app.url + asset);
+    assert.equal(response.status, 200, asset);
+    assert.match(response.headers.get("content-type") ?? "", /javascript/u);
+    await response.text();
+  }
   for (const route of ["/app.js", "/api/ports", "/api/firmware/info"]) {
     assert.equal((await localFetch(app.url + route)).status, 404);
   }
